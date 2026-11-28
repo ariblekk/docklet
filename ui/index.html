@@ -1,0 +1,1354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docklet</title>
+<style>
+  :root {
+    color-scheme: light;
+    font: 13px/1.45 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --bg: #fafafa;
+    --surface: #ffffff;
+    --subtle: #f4f4f5;
+    --hover: #ececef;
+    --border: #e4e4e7;
+    --border-strong: #d4d4d8;
+    --ink: #09090b;
+    --ink-2: #3f3f46;
+    --muted: #71717a;
+    --ring: #18181b;
+    --shadow-xs: 0 1px 2px rgba(9, 9, 11, .05);
+    --accent: #b45309;
+    --accent-bg: #fef3c7;
+    --accent-border: #fde68a;
+  }
+  [data-phase="ready"] { --accent: #15803d; --accent-bg: #dcfce7; --accent-border: #bbf7d0; }
+  [data-phase="error"] { --accent: #b91c1c; --accent-bg: #fee2e2; --accent-border: #fecaca; }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  body { display: flex; overflow: hidden; }
+  [hidden] { display: none !important; }
+  code { font-family: Consolas, ui-monospace, monospace; font-size: 11.5px; background: var(--subtle); border: 1px solid var(--border); padding: 1px 5px; border-radius: 5px; color: var(--ink-2); }
+
+  /* Radix Classic 3D raised Button */
+  button {
+    -webkit-tap-highlight-color: transparent;
+    font: inherit;
+    font-weight: 500;
+    font-size: 12.5px;
+    height: 32px;
+    padding: 0 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: var(--ink);
+    background: linear-gradient(180deg, #ffffff 0%, #f2f2f5 100%);
+    border: 1px solid #d4d4d8;
+    border-bottom-color: #b8b8c2;
+    border-radius: 7px;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, .95),
+      inset 0 -1.5px 0 rgba(9, 9, 11, .06),
+      0 1px 2px rgba(9, 9, 11, .09);
+    cursor: pointer;
+    transition: background .12s ease, border-color .12s ease, box-shadow .1s ease, transform .06s ease;
+  }
+  button:hover:not(:disabled) {
+    background: linear-gradient(180deg, #ffffff 0%, #eaeAEf 100%);
+    border-color: #c4c4cc;
+    border-bottom-color: #a8a8b3;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      inset 0 -1.5px 0 rgba(9, 9, 11, .08),
+      0 1.5px 3px rgba(9, 9, 11, .11);
+  }
+  button:active:not(:disabled) {
+    background: #ebebf0;
+    border-color: #c4c4cc;
+    box-shadow: inset 0 1.5px 2.5px rgba(9, 9, 11, .14);
+    transform: translateY(.5px);
+  }
+  button:focus-visible, .switch:focus-visible { outline: 2px solid rgba(24, 24, 27, .35); outline-offset: 2px; }
+  button:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; background: var(--subtle); }
+  button.primary {
+    background: linear-gradient(180deg, #323238 0%, #18181b 100%);
+    color: #fafafa;
+    border-color: #18181b;
+    border-bottom-color: #09090b;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, .22),
+      inset 0 -1.5px 0 rgba(0, 0, 0, .45),
+      0 1px 2.5px rgba(9, 9, 11, .26);
+  }
+  button.primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #3c3c44 0%, #202025 100%);
+    border-color: #18181b;
+  }
+  button.primary:active:not(:disabled) {
+    background: #141417;
+    box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, .55);
+  }
+  button.danger {
+    background: linear-gradient(180deg, #dc2626 0%, #b91c1c 100%);
+    color: #ffffff;
+    border-color: #b91c1c;
+    border-bottom-color: #991b1b;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, .22),
+      inset 0 -1.5px 0 rgba(0, 0, 0, .35),
+      0 1px 2.5px rgba(9, 9, 11, .2);
+  }
+  button.danger:hover:not(:disabled) {
+    background: linear-gradient(180deg, #e03131 0%, #c22626 100%);
+    border-color: #b91c1c;
+  }
+  button.danger:active:not(:disabled) {
+    background: #b01818;
+    box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, .5);
+  }
+
+  .icon-btn {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    color: var(--muted);
+    border-radius: 7px;
+    flex-shrink: 0;
+  }
+  .icon-btn:hover:not(:disabled) { background: var(--subtle); border-color: transparent; box-shadow: none; color: var(--ink); }
+  .icon-btn:active:not(:disabled) { background: var(--hover); border-color: transparent; box-shadow: none; transform: scale(.96); }
+
+  .ghost {
+    height: 28px;
+    padding: 0 9px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--muted);
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    flex-shrink: 0;
+  }
+  .ghost:hover:not(:disabled) { background: var(--subtle); border-color: transparent; box-shadow: none; color: var(--ink); }
+  .ghost:active:not(:disabled) { background: var(--hover); border-color: transparent; box-shadow: none; }
+
+  /* Sidebar */
+  .sidebar {
+    width: 178px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 8px 8px;
+    background: var(--subtle);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+  }
+  .brand-row { display: flex; align-items: center; gap: 9px; padding: 4px 8px 14px; }
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #323238 0%, #18181b 100%);
+    color: #fafafa;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 1px 2px rgba(9, 9, 11, .22);
+  }
+  .brand-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .brand { font-size: 13.5px; font-weight: 600; letter-spacing: -.015em; }
+  .engine-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+  .engine-pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #a1a1aa; }
+  [data-phase="ready"] .engine-pill::before { background: #22c55e; }
+  [data-phase="starting"] .engine-pill::before, [data-phase="stopping"] .engine-pill::before { background: #f59e0b; }
+  [data-phase="error"] .engine-pill::before { background: #ef4444; }
+
+  .nav { display: flex; flex-direction: column; gap: 1px; }
+  .nav-label { padding: 10px 9px 4px; font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #a1a1aa; }
+  .nav-item {
+    width: 100%;
+    height: 31px;
+    padding: 0 9px;
+    justify-content: flex-start;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-2);
+    background: transparent;
+    border: 1px solid transparent;
+    box-shadow: none;
+    border-radius: 7px;
+  }
+  .nav-item svg { color: var(--muted); flex-shrink: 0; }
+  .nav-item:hover:not(:disabled) { background: var(--hover); border-color: transparent; box-shadow: none; }
+  .nav-item:active:not(:disabled) { background: #e4e4e7; border-color: transparent; box-shadow: none; transform: none; }
+  .nav-item.active {
+    background: var(--surface);
+    border-color: var(--border);
+    box-shadow: var(--shadow-xs);
+    color: var(--ink);
+  }
+  .nav-item.active svg { color: var(--ink); }
+  .nav-count {
+    margin-left: auto;
+    min-width: 18px;
+    padding: 0 5px;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 15px;
+    text-align: center;
+    color: var(--muted);
+    background: var(--subtle);
+    border: 1px solid var(--border);
+    border-radius: 99px;
+  }
+  .nav-item.active .nav-count { background: var(--surface); }
+  .sidebar-footer { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+
+  /* Content */
+  .content { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg); }
+  .page-head {
+    height: 48px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 14px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .page-head h1 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.015em; flex-shrink: 0; }
+  .page-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .search {
+    width: clamp(120px, 24vw, 220px);
+    height: 30px;
+    padding: 0 9px;
+    font: inherit;
+    font-size: 12.5px;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 7px;
+    box-shadow: var(--shadow-xs);
+    min-width: 0;
+  }
+  .search::placeholder { color: #a1a1aa; }
+  .search:focus { outline: none; border-color: #a1a1aa; box-shadow: 0 0 0 3px rgba(24, 24, 27, .07); }
+  .check-inline { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--ink-2); white-space: nowrap; user-select: none; cursor: pointer; }
+  .check-inline input { accent-color: #18181b; margin: 0; }
+
+  .pages { flex: 1; min-height: 0; display: flex; }
+  .view { flex: 1; display: none; flex-direction: column; min-width: 0; min-height: 0; }
+  .view.active { display: flex; }
+
+  /* Overview */
+  #view-overview { align-items: center; text-align: center; padding: 18px 28px 20px; }
+  .overview-center { margin: auto 0; display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+  .status-art { width: 80px; height: 80px; display: grid; place-items: center; margin-bottom: 4px; color: var(--accent); }
+  .status-art .halo { fill: var(--accent-bg); stroke: var(--accent-border); stroke-width: 1.5; transition: fill .2s ease, stroke .2s ease; }
+  .status-art .spin { transform-origin: 36px 36px; opacity: 0; }
+  [data-phase="starting"] .status-art .spin,
+  [data-phase="stopping"] .status-art .spin { opacity: 1; animation: spin 1.3s linear infinite; }
+  .status-art .badge-ok, .status-art .badge-err { opacity: 0; transition: opacity .15s ease; }
+  [data-phase="ready"] .status-art .badge-ok { opacity: 1; }
+  [data-phase="error"] .status-art .badge-err { opacity: 1; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #title { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.025em; }
+  #detail { margin: 0; max-width: 100%; max-height: 88px; overflow-y: auto; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .home-actions { margin-top: 8px; display: flex; gap: 8px; }
+  .tray-hint { color: #a1a1aa; font-size: 11.5px; }
+
+  /* Resource lists (grouped list) */
+  .res-list { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px; }
+  .res-list::-webkit-scrollbar, .sidebar::-webkit-scrollbar, #view-settings::-webkit-scrollbar, .logs::-webkit-scrollbar { width: 8px; }
+  .res-list::-webkit-scrollbar-thumb, .sidebar::-webkit-scrollbar-thumb, #view-settings::-webkit-scrollbar-thumb, .logs::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 99px; }
+  .res-list::-webkit-scrollbar-track, .sidebar::-webkit-scrollbar-track, #view-settings::-webkit-scrollbar-track, .logs::-webkit-scrollbar-track { background: transparent; }
+
+  .list-group {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow-xs);
+    overflow: hidden;
+  }
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 13px;
+    transition: background .1s ease;
+  }
+  .item + .item { border-top: 1px solid var(--border); }
+  .item:hover { background: #fafafb; }
+  .item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .item-title { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 500; color: var(--ink); min-width: 0; }
+  .item-title .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item-sub { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item-sub.mono { font-family: Consolas, ui-monospace, monospace; font-size: 11px; }
+  .item-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+  .item-actions .icon-btn { width: 27px; height: 27px; border-radius: 6px; }
+  .item-actions .icon-btn.destructive:hover:not(:disabled) { background: #fee2e2; color: #b91c1c; }
+  .item-actions .icon-btn:disabled { background: transparent; opacity: .35; }
+  .item-figure { flex-shrink: 0; text-align: right; display: flex; flex-direction: column; gap: 1px; }
+  .item-figure strong { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .item-figure span { font-size: 11px; color: var(--muted); }
+
+  .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: #a1a1aa; }
+  .dot[data-state="running"] { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, .16); }
+  .dot[data-state="paused"] { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, .16); }
+  .dot[data-state="created"] { background: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .16); }
+  .dot[data-state="exited"], .dot[data-state="dead"] { background: #a1a1aa; }
+
+  .empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 56px 24px; color: var(--muted); font-size: 12.5px; text-align: center; }
+  .empty svg { color: #d4d4d8; }
+  .empty strong { color: var(--ink-2); font-size: 13px; font-weight: 600; }
+
+  .res-message { margin: 0; border-radius: 0; border-width: 1px 0 0; padding: 7px 14px; flex-shrink: 0; max-height: 96px; overflow-y: auto; }
+
+  /* Settings: Base UI cards & controls */
+  #view-settings { overflow-y: auto; padding: 14px; gap: 12px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 13px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    box-shadow: var(--shadow-xs);
+  }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .card h2 { margin: 0; font-size: 12.5px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); }
+  .pill {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--ink-2);
+    background: var(--subtle);
+    border: 1px solid var(--border);
+    padding: 2px 8px;
+    border-radius: 99px;
+  }
+  .pill[data-state="ok"] { color: #166534; background: #f0fdf4; border-color: #bbf7d0; }
+  .pill[data-state="warn"] { color: #92400e; background: #fffbeb; border-color: #fde68a; }
+  .note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+  .row { display: flex; gap: 8px; align-items: center; }
+
+  /* Base UI / shadcn Select */
+  .ui-select { position: relative; flex: 1; min-width: 0; }
+  .select-trigger {
+    width: 100%;
+    height: 32px;
+    padding: 0 10px;
+    justify-content: space-between;
+    font-weight: 400;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-bottom-color: var(--border-strong);
+    border-radius: 7px;
+    box-shadow: var(--shadow-xs);
+    color: var(--ink);
+  }
+  .select-trigger:hover:not(:disabled) {
+    background: #fcfcfd;
+    border-color: #bcbcc4;
+    box-shadow: var(--shadow-xs);
+  }
+  .select-trigger:active:not(:disabled) {
+    background: var(--surface);
+    box-shadow: var(--shadow-xs);
+    transform: none;
+  }
+  .select-trigger[aria-expanded="true"] {
+    border-color: #a1a1aa;
+    box-shadow: 0 0 0 3px rgba(24, 24, 27, .07);
+  }
+  .select-trigger .select-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .select-trigger svg { flex-shrink: 0; color: var(--muted); transition: transform .15s ease; }
+  .select-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+  .select-menu {
+    position: fixed;
+    z-index: 100;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px;
+    box-shadow: 0 10px 24px -4px rgba(9, 9, 11, .12), 0 2px 6px rgba(9, 9, 11, .06);
+    max-height: 200px;
+    overflow-y: auto;
+    animation: pop .11s cubic-bezier(.16, 1, .3, 1);
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: scale(.98); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .select-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: 5px;
+    font-size: 12.5px;
+    color: var(--ink);
+    cursor: pointer;
+    user-select: none;
+    transition: background .08s ease;
+  }
+  .select-item:hover, .select-item.focused { background: var(--subtle); }
+  .select-item[aria-selected="true"] { font-weight: 500; }
+  .select-item .check-mark { width: 14px; height: 14px; color: var(--ink); opacity: 0; flex-shrink: 0; }
+  .select-item[aria-selected="true"] .check-mark { opacity: 1; }
+
+  /* Base UI Switch */
+  .switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .switch-copy { display: flex; flex-direction: column; gap: 2px; }
+  .switch-title { font-size: 12.5px; font-weight: 500; color: var(--ink); }
+  .switch {
+    appearance: none;
+    position: relative;
+    width: 36px;
+    height: 20px;
+    flex-shrink: 0;
+    margin: 0;
+    border-radius: 99px;
+    background: #d4d4d8;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background .16s ease;
+  }
+  .switch::after {
+    content: '';
+    position: absolute;
+    top: 1px;
+    left: 1px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(9, 9, 11, .2);
+    transition: transform .16s cubic-bezier(.22, 1, .36, 1);
+  }
+  .switch:checked { background: #18181b; }
+  .switch:checked::after { transform: translateX(16px); }
+  .switch:disabled { opacity: .5; cursor: not-allowed; }
+
+  .feedback {
+    margin: 0;
+    padding: 7px 10px;
+    border-radius: 7px;
+    background: var(--subtle);
+    border: 1px solid var(--border);
+    color: var(--ink-2);
+    font-size: 11.5px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .feedback:empty { display: none; }
+
+  /* Native <dialog> styled to match Base UI / Radix Classic */
+  dialog.dialog {
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--ink);
+    width: min(380px, calc(100vw - 32px));
+    box-shadow: 0 18px 40px -10px rgba(9, 9, 11, .22), 0 4px 12px -2px rgba(9, 9, 11, .08);
+    overflow: hidden;
+  }
+  dialog.dialog.wide { width: min(720px, calc(100vw - 32px)); }
+  dialog.dialog[open] { animation: dialog-in .14s cubic-bezier(.16, 1, .3, 1); }
+  dialog.dialog::backdrop {
+    background: rgba(9, 9, 11, .4);
+    backdrop-filter: blur(2px);
+  }
+  .dialog-panel { padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+  .dialog-panel h3 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.015em; color: var(--ink); }
+  .dialog-panel p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
+  .dialog-panel strong { color: var(--ink); font-weight: 600; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+  .dialog-actions #dialog-confirm { order: 2; }
+  .dialog-actions button[value="cancel"], .dialog-actions #logs-close { order: 1; }
+  .logs-panel { padding: 14px 16px 16px; }
+  .logs { margin: 0; padding: 10px 12px; min-height: 140px; max-height: 52vh; overflow: auto; background: #18181b; color: #e4e4e7; border-radius: 8px; font-family: Consolas, ui-monospace, monospace; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  @keyframes dialog-in {
+    from { opacity: 0; transform: translateY(4px) scale(.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+</style>
+</head>
+<body data-phase="starting">
+<div class="sidebar">
+  <div class="brand-row">
+    <div class="brand-mark" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+        <path d="M12 3 20 7.5v9L12 21 4 16.5v-9L12 3Z"/>
+        <path d="M4 7.5 12 12l8-4.5M12 12v9"/>
+      </svg>
+    </div>
+    <div class="brand-copy">
+      <span class="brand">Docklet</span>
+      <span id="engine-pill" class="engine-pill">Starting…</span>
+    </div>
+  </div>
+
+  <nav class="nav" aria-label="Main">
+    <button type="button" class="nav-item active" data-view="overview">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span>Overview</span>
+    </button>
+    <div class="nav-label">Docker</div>
+    <button type="button" class="nav-item" data-view="containers">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5 12 4l9 4.5-9 4.5-9-4.5Z"/><path d="M3 12.5 12 17l9-4.5M3 16.5 12 21l9-4.5"/></svg>
+      <span>Containers</span>
+      <span class="nav-count" id="count-containers" hidden></span>
+    </button>
+    <button type="button" class="nav-item" data-view="images">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg>
+      <span>Images</span>
+      <span class="nav-count" id="count-images" hidden></span>
+    </button>
+    <button type="button" class="nav-item" data-view="volumes">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
+      <span>Volumes</span>
+      <span class="nav-count" id="count-volumes" hidden></span>
+    </button>
+    <button type="button" class="nav-item" data-view="networks">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.3 10.8 7.4-3.6M8.3 13.2l7.4 3.6"/></svg>
+      <span>Networks</span>
+      <span class="nav-count" id="count-networks" hidden></span>
+    </button>
+    <button type="button" class="nav-item" data-view="disk">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18M7 17.5h.01M11 17.5h.01"/></svg>
+      <span>Disk usage</span>
+    </button>
+  </nav>
+
+  <div class="sidebar-footer">
+    <button type="button" class="nav-item" data-view="settings">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .66.39 1.26 1 1.51.16.07.33.1.51.1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+      <span>Settings</span>
+    </button>
+  </div>
+</div>
+
+<main class="content">
+  <header class="page-head">
+    <h1 id="page-title">Overview</h1>
+    <div class="page-actions">
+      <label class="check-inline" id="show-all-wrap" hidden><input id="show-all" type="checkbox" checked> Show stopped</label>
+      <input id="filter" class="search" type="search" placeholder="Filter…" aria-label="Filter" hidden>
+      <button id="prune" class="ghost" hidden>Prune</button>
+      <button id="refresh" class="icon-btn" hidden title="Refresh" aria-label="Refresh">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="pages">
+    <section id="view-overview" class="view active" aria-live="polite" aria-atomic="true">
+      <div class="overview-center">
+        <div class="status-art" aria-hidden="true">
+          <svg width="80" height="80" viewBox="0 0 72 72" fill="none">
+            <circle class="halo" cx="36" cy="36" r="31"/>
+            <circle class="spin" cx="36" cy="36" r="31" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="48 148"/>
+            <path d="M36 18 50 26v16L36 50 22 42V26l14-8Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M22 26l14 8 14-8M36 34v16" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <g class="badge-ok">
+              <circle cx="54" cy="54" r="10" fill="#15803d" stroke="#fafafa" stroke-width="2"/>
+              <path d="m49.8 54 2.8 2.8 5.6-5.6" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+            <g class="badge-err">
+              <circle cx="54" cy="54" r="10" fill="#b91c1c" stroke="#fafafa" stroke-width="2"/>
+              <path d="M54 49.6v5.2m0 3.2h.01" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+            </g>
+          </svg>
+        </div>
+        <h2 id="title">Starting engine</h2>
+        <p id="detail">Connecting to Ubuntu…</p>
+        <div class="home-actions">
+          <button id="retry" disabled>Checking…</button>
+          <button id="open-resources" class="primary">Manage Docker</button>
+        </div>
+      </div>
+      <span class="tray-hint">Close window to keep running in the tray</span>
+    </section>
+
+    <section id="view-list" class="view" aria-label="Docker resources">
+      <div id="res-list" class="res-list"></div>
+      <p id="res-message" class="feedback res-message" role="status"></p>
+    </section>
+
+    <section id="view-settings" class="view" aria-label="Settings">
+      <div class="card">
+        <h2>WSL Distribution</h2>
+        <div class="row">
+          <div class="ui-select" id="distro" data-value="">
+            <button type="button" class="select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="WSL Distribution" disabled>
+              <span class="select-label">Checking…</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="select-menu" role="listbox" hidden></div>
+          </div>
+          <button id="save-distro" disabled>Apply</button>
+        </div>
+        <p id="distro-message" class="feedback" role="status"></p>
+        <p class="note">Defaults to <code>Ubuntu</code>. After changing distros, reinstall the PowerShell bridge so terminals target the new distro.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>PowerShell Bridge</h2>
+          <span id="bridge-status" class="pill">Checking…</span>
+        </div>
+        <p id="bridge-profiles" class="note">Checking shell profiles…</p>
+        <div class="row">
+          <button id="install">Install PowerShell bridge</button>
+        </div>
+        <div class="row">
+          <div class="ui-select" id="shell" data-value="windows">
+            <button type="button" class="select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="Shell to test">
+              <span class="select-label">Windows PowerShell 5</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="select-menu" role="listbox" hidden></div>
+          </div>
+          <button id="test">Test</button>
+        </div>
+        <p id="bridge-message" class="feedback" role="status"></p>
+        <p class="note">Forwards PowerShell <code>docker</code> commands to the selected WSL distro. Existing profiles are backed up.</p>
+      </div>
+
+      <div class="card">
+        <label class="switch-row">
+          <span class="switch-copy">
+            <span class="switch-title">Launch at Windows sign-in</span>
+            <span class="note">Starts directly in the tray without Administrator rights.</span>
+          </span>
+          <input id="autostart" type="checkbox" role="switch" class="switch" disabled>
+        </label>
+        <p id="startup-message" class="feedback" role="status"></p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<dialog id="confirm-dialog" class="dialog" aria-labelledby="dialog-title" aria-describedby="dialog-desc">
+  <form method="dialog" class="dialog-panel">
+    <h3 id="dialog-title">Confirm</h3>
+    <p id="dialog-desc"></p>
+    <div class="dialog-actions">
+      <button type="submit" id="dialog-confirm" value="confirm" class="primary" autofocus>Confirm</button>
+      <button type="submit" value="cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="logs-dialog" class="dialog wide" aria-labelledby="logs-title">
+  <div class="dialog-panel logs-panel">
+    <div class="card-head">
+      <h3 id="logs-title">Logs</h3>
+      <button id="logs-refresh" class="icon-btn" type="button" title="Reload logs" aria-label="Reload logs">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg>
+      </button>
+    </div>
+    <pre id="logs-body" class="logs">Loading…</pre>
+    <div class="dialog-actions">
+      <button id="logs-close" type="button">Close</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const invoke = (command, args) => window.__TAURI__.core.invoke(command, args);
+let polling = false;
+let activeDistro = 'Ubuntu';
+
+// Portal-positioned shadcn-style Select with viewport flip, clamping, and scroll tracking.
+const selects = new Map();
+let activeSelect = null;
+function createSelect(id, options, initialValue) {
+  const root = $(id);
+  const trigger = root.querySelector('.select-trigger');
+  const label = root.querySelector('.select-label');
+  const menu = root.querySelector('.select-menu');
+  document.body.appendChild(menu);
+  let items = [];
+  let focusIndex = -1;
+
+  const position = () => {
+    const rect = trigger.getBoundingClientRect();
+    const container = $('view-settings').getBoundingClientRect();
+    if (rect.bottom < container.top || rect.top > container.bottom) { close(); return; }
+    const pad = 8, gap = 5;
+    const spaceBelow = window.innerHeight - rect.bottom - gap - pad;
+    const spaceAbove = rect.top - gap - pad;
+    const width = Math.min(rect.width, window.innerWidth - pad * 2);
+    menu.style.width = `${width}px`;
+    menu.style.left = `${Math.max(pad, Math.min(rect.left, window.innerWidth - width - pad))}px`;
+    menu.style.maxHeight = '200px';
+    const flip = spaceBelow < menu.offsetHeight && spaceAbove > spaceBelow;
+    menu.style.maxHeight = `${Math.max(72, Math.min(200, flip ? spaceAbove : spaceBelow))}px`;
+    const menuH = menu.offsetHeight;
+    const top = flip ? rect.top - menuH - gap : rect.bottom + gap;
+    menu.style.top = `${Math.max(pad, Math.min(top, window.innerHeight - menuH - pad))}px`;
+    menu.style.transformOrigin = flip ? 'bottom center' : 'top center';
+  };
+
+  const close = () => {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+    focusIndex = -1;
+    menu.querySelectorAll('.focused').forEach(el => el.classList.remove('focused'));
+    if (activeSelect === api) activeSelect = null;
+  };
+
+  const setValue = value => {
+    const match = items.find(o => o.value.toLowerCase() === String(value).toLowerCase()) || items[0];
+    if (!match) return;
+    root.dataset.value = match.value;
+    label.textContent = match.label;
+    menu.querySelectorAll('.select-item').forEach(el => {
+      el.setAttribute('aria-selected', String(el.dataset.value === match.value));
+    });
+  };
+
+  const setOptions = (nextOptions, selected) => {
+    items = nextOptions;
+    menu.innerHTML = '';
+    for (const opt of items) {
+      const el = document.createElement('div');
+      el.className = 'select-item';
+      el.role = 'option';
+      el.dataset.value = opt.value;
+      el.setAttribute('aria-selected', 'false');
+      el.innerHTML = `<span></span><svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
+      el.firstChild.textContent = opt.label;
+      el.onclick = () => { setValue(opt.value); close(); trigger.focus(); };
+      menu.appendChild(el);
+    }
+    setValue(selected ?? root.dataset.value);
+  };
+
+  const open = () => {
+    if (trigger.disabled || !items.length) return;
+    selects.forEach(s => s.close());
+    menu.hidden = false;
+    position();
+    trigger.setAttribute('aria-expanded', 'true');
+    activeSelect = api;
+    focusIndex = Math.max(0, items.findIndex(o => o.value === root.dataset.value));
+    highlight(focusIndex);
+  };
+
+  const highlight = idx => {
+    const els = [...menu.querySelectorAll('.select-item')];
+    els.forEach((el, i) => el.classList.toggle('focused', i === idx));
+    if (els[idx]) els[idx].scrollIntoView({block: 'nearest'});
+  };
+
+  menu.onclick = e => e.stopPropagation();
+  trigger.onclick = e => {
+    e.stopPropagation();
+    menu.hidden ? open() : close();
+  };
+  trigger.onkeydown = e => {
+    if (e.key === 'Escape') { close(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (menu.hidden) { open(); return; }
+      focusIndex = (focusIndex + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      highlight(focusIndex);
+    } else if ((e.key === 'Enter' || e.key === ' ') && !menu.hidden) {
+      e.preventDefault();
+      if (items[focusIndex]) { setValue(items[focusIndex].value); close(); }
+    }
+  };
+
+  const api = {
+    get value() { return root.dataset.value; },
+    set disabled(v) { trigger.disabled = v; if (v) close(); },
+    setOptions,
+    position,
+    close,
+    open,
+  };
+  selects.set(id, api);
+  if (options) setOptions(options, initialValue);
+  return api;
+}
+document.addEventListener('click', () => selects.forEach(s => s.close()));
+window.addEventListener('resize', () => activeSelect?.position());
+$('view-settings').addEventListener('scroll', () => activeSelect?.position(), {passive: true});
+const distroSelect = createSelect('distro', [], '');
+const shellSelect = createSelect('shell', [
+  {value: 'windows', label: 'Windows PowerShell 5'},
+  {value: 'pwsh', label: 'PowerShell 7'},
+], 'windows');
+
+/* ---------- Navigation ---------- */
+const PAGES = {
+  overview: {title: 'Overview'},
+  containers: {title: 'Containers', tab: 'containers'},
+  images: {title: 'Images', tab: 'images'},
+  volumes: {title: 'Volumes', tab: 'volumes'},
+  networks: {title: 'Networks', tab: 'networks'},
+  disk: {title: 'Disk usage', tab: 'disk'},
+  settings: {title: 'Settings'},
+};
+const app = {view: 'overview', tab: 'containers', loading: false, busy: false};
+const cache = {};
+for (const key of ['containers', 'images', 'volumes', 'networks', 'disk']) cache[key] = {key: '', rows: []};
+const PRUNE_LABEL = {containers: 'Prune stopped', images: 'Prune dangling', volumes: 'Prune unused', networks: 'Prune unused', disk: 'Prune build cache'};
+
+function showView(name) {
+  if (!PAGES[name]) name = 'overview';
+  selects.forEach(s => s.close());
+  app.view = name;
+  const page = PAGES[name];
+  const isList = !!page.tab;
+  if (isList) {
+    app.tab = page.tab;
+    $('filter').value = '';
+  }
+  $('view-overview').classList.toggle('active', name === 'overview');
+  $('view-list').classList.toggle('active', isList);
+  $('view-settings').classList.toggle('active', name === 'settings');
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.view === name));
+  $('page-title').textContent = page.title;
+  updateToolbar();
+  if (name === 'settings') integrations();
+  if (isList) loadTab({force: true});
+}
+
+function updateToolbar() {
+  const tab = app.tab;
+  const isList = !!PAGES[app.view]?.tab;
+  $('show-all-wrap').hidden = !(isList && tab === 'containers');
+  $('filter').hidden = !(isList && tab !== 'disk');
+  $('filter').placeholder = `Filter ${PAGES[app.view]?.title.toLowerCase() ?? ''}…`;
+  $('refresh').hidden = !isList;
+  $('prune').hidden = !(isList && PRUNE_LABEL[tab]);
+  if (PRUNE_LABEL[tab]) $('prune').textContent = PRUNE_LABEL[tab];
+}
+
+document.querySelectorAll('.nav-item').forEach(btn => btn.onclick = () => showView(btn.dataset.view));
+$('open-resources').onclick = () => showView('containers');
+if (location.hash === '#settings') showView('settings');
+
+/* ---------- Docker data ---------- */
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+const ICONS = {
+  play: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="none"/>',
+  restart: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/>',
+  logs: '<path d="M4 5h16M4 12h16M4 19h10"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"/>',
+  box: '<path d="M3 8.5 12 4l9 4.5-9 4.5-9-4.5Z"/><path d="M3 12.5 12 17l9-4.5M3 16.5 12 21l9-4.5"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/>',
+  database: '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+};
+function icon(name, size = 14) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', size);
+  svg.setAttribute('height', size);
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.8');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = ICONS[name] || '';
+  return svg;
+}
+
+function setMessage(text) {
+  $('res-message').textContent = text || '';
+}
+
+async function fetchRows(tab) {
+  switch (tab) {
+    case 'containers': return invoke('docker_list_containers', {all: $('show-all').checked});
+    case 'images': return invoke('docker_list_images');
+    case 'volumes': return invoke('docker_list_volumes');
+    case 'networks': return invoke('docker_list_networks');
+    case 'disk': return invoke('docker_disk_usage');
+    default: return [];
+  }
+}
+
+function emptyState(title, hint) {
+  const wrap = el('div', 'empty');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', '32');
+  svg.setAttribute('height', '32');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.4');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.innerHTML = ICONS.box;
+  wrap.append(svg, el('strong', null, title));
+  if (hint) wrap.append(el('span', null, hint));
+  return wrap;
+}
+
+function matches(row, filter) {
+  if (!filter) return true;
+  const haystack = [row.name, row.image, row.repository, row.tag, row.driver, row.kind, row.id, row.status]
+    .filter(Boolean).join(' ').toLowerCase();
+  return haystack.includes(filter);
+}
+
+async function loadTab(opts = {}) {
+  if (app.view !== 'containers' && !PAGES[app.view]?.tab) return;
+  if (app.loading) return;
+  const tab = app.tab;
+  if (document.body.dataset.phase !== 'ready' && !opts.force) {
+    if (!opts.silent) {
+      const list = $('res-list');
+      list.replaceChildren(emptyState('Docker is not ready', 'Start the engine from the Overview page.'));
+      setMessage('Waiting for Docker Engine…');
+    }
+    return;
+  }
+  app.loading = true;
+  if (!opts.silent && !cache[tab].rows.length) {
+    $('res-list').replaceChildren(emptyState('Loading…', 'Reading Docker state.'));
+  }
+  try {
+    const rows = await fetchRows(tab);
+    if (app.tab !== tab || !PAGES[app.view]?.tab) return;
+    const key = JSON.stringify(rows);
+    if (key !== cache[tab].key || opts.force) {
+      cache[tab] = {key, rows};
+      renderRows();
+    }
+    if (!opts.silent) setMessage('');
+  } catch (error) {
+    if (app.tab === tab && !opts.silent) setMessage(String(error));
+  } finally {
+    app.loading = false;
+  }
+}
+
+function renderRows() {
+  const tab = app.tab;
+  const list = $('res-list');
+  const filter = $('filter').value.trim().toLowerCase();
+  const rows = (cache[tab]?.rows || []).filter(row => matches(row, filter));
+  list.replaceChildren();
+  if (!rows.length) {
+    const hints = {
+      containers: 'Run docker compose up from a terminal to create one.',
+      images: 'Pull or build an image to see it here.',
+      volumes: 'Named volumes appear here once a container uses them.',
+      networks: 'Custom networks appear here once you create one.',
+      disk: 'Docker did not report any disk usage.',
+    };
+    const titles = {
+      containers: filter ? 'No matching containers' : 'No containers',
+      images: filter ? 'No matching images' : 'No images',
+      volumes: filter ? 'No matching volumes' : 'No volumes',
+      networks: filter ? 'No matching networks' : 'No networks',
+      disk: 'No disk usage reported',
+    };
+    list.append(emptyState(titles[tab] || 'Nothing here', filter ? 'Try a different filter.' : hints[tab]));
+    return;
+  }
+  const group = el('div', 'list-group');
+  for (const row of rows) {
+    if (tab === 'containers') group.append(containerRow(row));
+    else if (tab === 'images') group.append(imageRow(row));
+    else if (tab === 'volumes') group.append(volumeRow(row));
+    else if (tab === 'networks') group.append(networkRow(row));
+    else group.append(diskRow(row));
+  }
+  list.append(group);
+}
+
+function actionButton(iconName, title, onClick, destructive = false) {
+  const button = el('button', 'icon-btn' + (destructive ? ' destructive' : ''));
+  button.type = 'button';
+  button.title = title;
+  button.setAttribute('aria-label', title);
+  button.append(icon(iconName, 14));
+  button.onclick = onClick;
+  return button;
+}
+
+function containerRow(c) {
+  const item = el('div', 'item');
+  const main = el('div', 'item-main');
+  const title = el('div', 'item-title');
+  const dot = el('span', 'dot');
+  dot.dataset.state = c.state || '';
+  title.append(dot, el('span', 'name', c.name));
+  const meta = [c.status, c.ports].filter(Boolean).join(' · ');
+  main.append(title, el('div', 'item-sub', c.image));
+  if (meta) main.append(el('div', 'item-sub', meta));
+
+  const running = c.state === 'running';
+  const actions = el('div', 'item-actions');
+  actions.append(
+    running
+      ? actionButton('stop', 'Stop', () => containerAction(c, 'stop'))
+      : actionButton('play', 'Start', () => containerAction(c, 'start')),
+    actionButton('restart', 'Restart', () => containerAction(c, 'restart')),
+    actionButton('logs', 'Logs', () => openLogs(c)),
+    actionButton('trash', 'Remove', () => removeContainer(c), true),
+  );
+  item.append(main, actions);
+  return item;
+}
+
+function imageRow(img) {
+  const item = el('div', 'item');
+  const main = el('div', 'item-main');
+  const dangling = !img.repository || img.repository === '<none>';
+  const name = dangling ? 'dangling image' : `${img.repository}${img.tag && img.tag !== '<none>' ? ':' + img.tag : ''}`;
+  main.append(el('div', 'item-title', name), el('div', 'item-sub', `${img.size || '—'} · ${img.created_since || 'unknown'}`));
+  main.append(el('div', 'item-sub mono', img.id.replace('sha256:', '').slice(0, 12)));
+  const actions = el('div', 'item-actions');
+  actions.append(actionButton('trash', 'Remove image', () => removeImage(img), true));
+  item.append(main, actions);
+  return item;
+}
+
+function volumeRow(vol) {
+  const item = el('div', 'item');
+  const main = el('div', 'item-main');
+  main.append(el('div', 'item-title', vol.name), el('div', 'item-sub', [vol.driver, vol.scope].filter(Boolean).join(' · ')));
+  if (vol.mountpoint) main.append(el('div', 'item-sub mono', vol.mountpoint));
+  const actions = el('div', 'item-actions');
+  actions.append(actionButton('trash', 'Remove volume', () => removeVolume(vol), true));
+  item.append(main, actions);
+  return item;
+}
+
+function networkRow(net) {
+  const item = el('div', 'item');
+  const main = el('div', 'item-main');
+  main.append(el('div', 'item-title', net.name), el('div', 'item-sub', [net.driver, net.scope].filter(Boolean).join(' · ')));
+  main.append(el('div', 'item-sub mono', net.id.slice(0, 12)));
+  const actions = el('div', 'item-actions');
+  const builtIn = ['bridge', 'host', 'none'].includes(net.name);
+  const remove = actionButton('trash', builtIn ? 'Built-in network' : 'Remove network', () => removeNetwork(net), true);
+  remove.disabled = builtIn;
+  actions.append(remove);
+  item.append(main, actions);
+  return item;
+}
+
+function diskRow(row) {
+  const item = el('div', 'item');
+  const main = el('div', 'item-main');
+  main.append(el('div', 'item-title', row.kind || 'Unknown'));
+  const meta = [row.total_count && `${row.total_count} total`, row.active && `${row.active} active`].filter(Boolean).join(' · ');
+  if (meta) main.append(el('div', 'item-sub', meta));
+  const figure = el('div', 'item-figure');
+  figure.append(el('strong', null, row.size || '—'));
+  if (row.reclaimable) figure.append(el('span', null, `${row.reclaimable} reclaimable`));
+  item.append(main, figure);
+  return item;
+}
+
+/* ---------- Actions ---------- */
+async function runAction(fn) {
+  if (app.busy) return;
+  app.busy = true;
+  setMessage('Working…');
+  let result = '';
+  let error = null;
+  try { result = await fn(); } catch (e) { error = String(e); }
+  app.busy = false;
+  await loadTab({force: true, silent: true});
+  setMessage(error || result || 'Done.');
+}
+
+function containerAction(c, action) {
+  runAction(() => invoke('docker_container_action', {action, id: c.id}));
+}
+
+async function removeContainer(c) {
+  const ok = await confirmAction({
+    title: 'Remove container?',
+    message: `“${c.name}” will be force-removed. Anything not stored in a volume is lost.`,
+    confirmLabel: 'Remove',
+    danger: true,
+  });
+  if (ok) runAction(() => invoke('docker_container_action', {action: 'remove', id: c.id}));
+}
+
+async function removeImage(img) {
+  const label = `${img.repository}:${img.tag}`;
+  const ok = await confirmAction({
+    title: 'Remove image?',
+    message: `“${label}” will be deleted. Containers still using it must be removed first.`,
+    confirmLabel: 'Remove',
+    danger: true,
+  });
+  if (ok) runAction(() => invoke('docker_remove_image', {id: img.id}));
+}
+
+async function removeVolume(vol) {
+  const ok = await confirmAction({
+    title: 'Remove volume?',
+    message: `Volume “${vol.name}” and all of its data will be permanently deleted.`,
+    confirmLabel: 'Remove',
+    danger: true,
+  });
+  if (ok) runAction(() => invoke('docker_remove_volume', {name: vol.name}));
+}
+
+async function removeNetwork(net) {
+  const ok = await confirmAction({
+    title: 'Remove network?',
+    message: `Network “${net.name}” will be deleted. Containers attached to it must be removed or disconnected first.`,
+    confirmLabel: 'Remove',
+    danger: true,
+  });
+  if (ok) runAction(() => invoke('docker_remove_network', {name: net.name}));
+}
+
+$('prune').onclick = async () => {
+  const tab = app.tab;
+  const target = {
+    containers: 'stopped containers',
+    images: 'dangling images',
+    volumes: 'unused volumes',
+    networks: 'unused networks',
+    disk: 'unused build cache',
+  }[tab];
+  if (!target) return;
+  const ok = await confirmAction({
+    title: tab === 'disk' ? 'Prune build cache?' : `Prune ${tab}?`,
+    message: `All ${target} will be permanently deleted. This cannot be undone.`,
+    confirmLabel: 'Prune',
+    danger: true,
+  });
+  if (ok) runAction(() => invoke('docker_prune', {kind: tab}));
+};
+
+$('refresh').onclick = () => loadTab({force: true});
+$('filter').oninput = () => renderRows();
+$('show-all').onchange = () => loadTab({force: true});
+
+/* ---------- Logs ---------- */
+const logsDialog = $('logs-dialog');
+let logsTarget = null;
+async function refreshLogs() {
+  if (!logsTarget) return;
+  $('logs-refresh').disabled = true;
+  try {
+    const text = await invoke('docker_logs', {id: logsTarget.id, tail: 400});
+    $('logs-body').textContent = text || '(no output)';
+    $('logs-body').scrollTop = $('logs-body').scrollHeight;
+  } catch (error) {
+    $('logs-body').textContent = String(error);
+  } finally {
+    $('logs-refresh').disabled = false;
+  }
+}
+function openLogs(c) {
+  logsTarget = c;
+  $('logs-title').textContent = `Logs · ${c.name}`;
+  $('logs-body').textContent = 'Loading…';
+  logsDialog.showModal();
+  refreshLogs();
+}
+$('logs-refresh').onclick = refreshLogs;
+$('logs-close').onclick = () => logsDialog.close();
+logsDialog.addEventListener('click', e => { if (e.target === logsDialog) logsDialog.close(); });
+
+/* ---------- Confirm dialog ---------- */
+const confirmDialog = $('confirm-dialog');
+confirmDialog.addEventListener('click', e => {
+  if (e.target === confirmDialog) confirmDialog.close('cancel');
+});
+function confirmAction({title, message, confirmLabel = 'Confirm', danger = false}) {
+  selects.forEach(s => s.close());
+  $('dialog-title').textContent = title;
+  $('dialog-desc').textContent = message;
+  const confirm = $('dialog-confirm');
+  confirm.textContent = confirmLabel;
+  confirm.classList.toggle('primary', !danger);
+  confirm.classList.toggle('danger', danger);
+  return new Promise(resolve => {
+    confirmDialog.addEventListener('close', () => resolve(confirmDialog.returnValue === 'confirm'), {once: true});
+    confirmDialog.showModal();
+  });
+}
+
+/* ---------- Engine status ---------- */
+let previousPhase = 'starting';
+async function update() {
+  if (polling) return;
+  polling = true;
+  try {
+    const snapshot = await invoke('status');
+    activeDistro = snapshot.distro || activeDistro;
+    document.body.dataset.phase = snapshot.phase;
+    const labels = {
+      starting: 'Starting…',
+      stopping: 'Stopping…',
+      ready: 'Ready',
+      error: 'Action needed',
+    };
+    $('engine-pill').textContent = labels[snapshot.phase] || 'Docklet';
+    $('title').textContent = ({
+      starting: 'Starting engine',
+      stopping: `Stopping ${activeDistro}`,
+      ready: 'Docker ready',
+      error: 'Action needed'
+    })[snapshot.phase] || 'Docklet';
+    $('detail').textContent = snapshot.detail;
+    $('retry').disabled = ['starting', 'stopping'].includes(snapshot.phase);
+    $('retry').textContent = snapshot.phase === 'stopping' ? 'Stopping…' : snapshot.phase === 'starting' ? 'Checking…' : 'Recheck';
+    const count = $('count-containers');
+    count.textContent = snapshot.running || '';
+    count.hidden = !snapshot.running;
+    if (snapshot.phase === 'ready' && previousPhase !== 'ready' && PAGES[app.view]?.tab) {
+      loadTab({force: true});
+    }
+    previousPhase = snapshot.phase;
+  } catch (error) {
+    document.body.dataset.phase = 'error';
+    $('engine-pill').textContent = 'Connection lost';
+    $('title').textContent = 'Connection lost';
+    $('detail').textContent = String(error);
+    $('retry').disabled = false;
+    $('retry').textContent = 'Retry';
+  } finally { polling = false; }
+}
+
+$('retry').onclick = async () => {
+  $('retry').disabled = true;
+  try { await invoke('retry'); await update(); }
+  catch (error) { $('detail').textContent = String(error); $('retry').disabled = false; }
+};
+
+setInterval(() => {
+  // docker system df is slow (build cache accounting); refresh it on demand only.
+  if (PAGES[app.view]?.tab && app.tab !== 'disk' && document.body.dataset.phase === 'ready' && !app.busy) {
+    loadTab({silent: true});
+  }
+}, 5000);
+
+/* ---------- Settings ---------- */
+async function integrations() {
+  try {
+    const state = await invoke('integration_status');
+    activeDistro = state.distro;
+    if (state.distros.length) {
+      distroSelect.setOptions(state.distros.map(name => ({value: name, label: name})), state.distro);
+      distroSelect.disabled = false;
+      $('save-distro').disabled = false;
+    } else {
+      distroSelect.setOptions([{value: '', label: 'WSL / distro not found'}], '');
+      distroSelect.disabled = true;
+      $('save-distro').disabled = true;
+    }
+    if (state.wsl_error) $('distro-message').textContent = state.wsl_error;
+    else if ($('distro-message').textContent && !$('distro-message').textContent.startsWith('Active distro:')) $('distro-message').textContent = '';
+
+    const pill = $('bridge-status');
+    const both = state.windows_bridge && state.pwsh_bridge;
+    const partial = state.windows_bridge || state.pwsh_bridge;
+    pill.textContent = both ? 'Installed' : partial ? 'Partial' : 'Not installed';
+    pill.dataset.state = both ? 'ok' : partial ? 'warn' : '';
+    $('install').classList.toggle('primary', !both);
+    $('bridge-profiles').textContent = `Target: ${state.distro} · PS 5: ${state.windows_bridge ? 'installed' : 'missing'} · PS 7: ${state.pwsh_bridge ? 'installed' : 'missing'}`;
+    $('autostart').checked = state.autostart;
+    $('autostart').disabled = false;
+  } catch (error) {
+    $('bridge-status').textContent = 'Check failed';
+    $('startup-message').textContent = String(error);
+  }
+}
+
+$('save-distro').onclick = async () => {
+  const distro = distroSelect.value;
+  if (!distro) return;
+  $('save-distro').disabled = true;
+  distroSelect.disabled = true;
+  $('distro-message').textContent = `Switching distribution to ${distro}…`;
+  try {
+    const saved = await invoke('set_distro', {distro});
+    $('distro-message').textContent = `Active distro: ${saved}. Click Install PowerShell bridge if your profiles still point to an older distro.`;
+    await update();
+    await integrations();
+  } catch (error) {
+    $('distro-message').textContent = String(error);
+  } finally {
+    $('save-distro').disabled = false;
+    distroSelect.disabled = false;
+  }
+};
+
+$('install').onclick = async () => {
+  const ok = await confirmAction({
+    title: 'Install PowerShell bridge',
+    message: `Add the docker function to your PowerShell profiles? PowerShell docker commands will forward to ${activeDistro}.`,
+    confirmLabel: 'Install',
+  });
+  if (!ok) return;
+  $('install').disabled = true;
+  try { $('bridge-message').textContent = await invoke('install_bridge'); await integrations(); }
+  catch (error) { $('bridge-message').textContent = String(error); }
+  finally { $('install').disabled = false; }
+};
+
+$('test').onclick = async () => {
+  $('test').disabled = true;
+  $('bridge-message').textContent = 'Testing a fresh shell and Docker connection…';
+  try { $('bridge-message').textContent = await invoke('test_bridge', {shell: shellSelect.value}); }
+  catch (error) { $('bridge-message').textContent = String(error); }
+  finally { $('test').disabled = false; }
+};
+
+$('autostart').onchange = async () => {
+  const enabled = $('autostart').checked;
+  $('autostart').disabled = true;
+  try {
+    await invoke('set_autostart', {enabled});
+    $('startup-message').textContent = enabled ? 'Enabled. Docklet will start directly in the tray on next sign-in.' : 'Launch at sign-in disabled.';
+  } catch (error) { $('autostart').checked = !enabled; $('startup-message').textContent = String(error); }
+  finally { $('autostart').disabled = false; }
+};
+
+update();
+setInterval(update, 1000);
+</script>
+</body>
+</html>

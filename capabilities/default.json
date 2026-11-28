@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The console window: needs the event channel for streaming docker output.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}
