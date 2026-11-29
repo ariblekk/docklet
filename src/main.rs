@@ -3,9 +3,10 @@
 mod capture;
 mod docker;
 mod integration;
+mod pipe;
 
 use serde::Serialize;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex};
@@ -16,41 +17,56 @@ use tauri::{
     Manager,
 };
 
-pub(crate) const DEFAULT_DISTRO: &str = "Ubuntu";
-const MANAGED_DISTRO: &str = "docklet";
+pub(crate) const DISTRO: &str = "docklet-machine";
 // ponytail: fixed single-arch x64 release URL; add arch detection + SHA-256 verification when shipping arm64 or public installers.
 const ROOTFS_URL: &str = "https://github.com/ariblekk/docklet/releases/download/rootfs-latest/docklet-debian.tar.gz";
+
+#[derive(Clone, PartialEq, Serialize)]
+struct Progress {
+    label: String,
+    percent: Option<u8>,
+}
 
 #[derive(Clone, PartialEq, Serialize)]
 struct Status {
     phase: String,
     detail: String,
     running: u32,
-    distro: String,
+    distro: &'static str,
+    progress: Option<Progress>,
 }
 
 pub(crate) struct Engine {
-    distro: Mutex<String>,
     status: Mutex<Status>,
     keeper: Mutex<Option<Child>>,
     operation: Mutex<()>,
     stopping: AtomicBool,
     confirming: AtomicBool,
-    tray_quit: Mutex<Option<MenuItem<tauri::Wry>>>,
+    #[cfg(windows)]
+    pipe: Mutex<Option<pipe::PipeServer>>,
 }
 
 impl Engine {
-    pub(crate) fn current_distro(&self) -> String {
-        self.distro.lock().unwrap().clone()
-    }
-
     fn set(&self, phase: &str, detail: impl Into<String>, running: u32) {
-        let distro = self.current_distro();
         *self.status.lock().unwrap() = Status {
             phase: phase.into(),
             detail: detail.into(),
             running,
-            distro,
+            distro: DISTRO,
+            progress: None,
+        };
+    }
+
+    fn set_progress(&self, label: impl Into<String>, detail: impl Into<String>, percent: Option<u8>) {
+        *self.status.lock().unwrap() = Status {
+            phase: "starting".into(),
+            detail: detail.into(),
+            running: 0,
+            distro: DISTRO,
+            progress: Some(Progress {
+                label: label.into(),
+                percent: percent.map(|p| p.min(100)),
+            }),
         };
     }
 }
@@ -63,17 +79,6 @@ fn validate_distro(name: &str) -> Result<String, String> {
         return Err("Invalid WSL distribution name.".into());
     }
     Ok(trimmed.to_string())
-}
-
-fn distro_config_path(app: &tauri::AppHandle) -> Option<PathBuf> {
-    app.path().app_config_dir().ok().map(|dir| dir.join("distro.txt"))
-}
-
-fn load_saved_distro(app: &tauri::AppHandle) -> String {
-    distro_config_path(app)
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .and_then(|s| validate_distro(&s).ok())
-        .unwrap_or_else(|| DEFAULT_DISTRO.into())
 }
 
 pub(crate) fn wsl(distro: &str, root: bool, args: &[&str]) -> Command {
@@ -124,7 +129,10 @@ fn drain_pipe(pipe: Option<impl Read + Send + 'static>) -> std::thread::JoinHand
 }
 
 // ponytail: drain pipes on two std threads with a deadline instead of adding an async runtime.
-pub(crate) fn output_with_timeout(mut cmd: Command, timeout: Duration) -> Result<Output, String> {
+pub(crate) fn output_with_stdin(mut cmd: Command, stdin_data: Option<&[u8]>, timeout: Duration) -> Result<Output, String> {
+    if stdin_data.is_some() {
+        cmd.stdin(Stdio::piped());
+    }
     let mut child = cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| {
         if e.kind() == std::io::ErrorKind::NotFound {
             format!("Command not found: {}", cmd.get_program().to_string_lossy())
@@ -132,6 +140,9 @@ pub(crate) fn output_with_timeout(mut cmd: Command, timeout: Duration) -> Result
             e.to_string()
         }
     })?;
+    if let (Some(bytes), Some(mut stdin)) = (stdin_data, child.stdin.take()) {
+        let _ = stdin.write_all(bytes);
+    }
     let stdout_rx = drain_pipe(child.stdout.take());
     let stderr_rx = drain_pipe(child.stderr.take());
     let deadline = Instant::now() + timeout;
@@ -155,6 +166,10 @@ pub(crate) fn output_with_timeout(mut cmd: Command, timeout: Duration) -> Result
             }
         }
     }
+}
+
+pub(crate) fn output_with_timeout(cmd: Command, timeout: Duration) -> Result<Output, String> {
+    output_with_stdin(cmd, None, timeout)
 }
 
 pub(crate) fn output(cmd: Command) -> Result<Output, String> {
@@ -190,7 +205,13 @@ fn format_tray_status(status: &Status) -> String {
         "ready" => format!("● Ready · {} (0 containers)", status.distro),
         "stopping" => format!("◌ Stopping {}…", status.distro),
         "error" => "✕ Action needed".into(),
-        _ => "◌ Starting engine…".into(),
+        _ => match &status.progress {
+            Some(p) => match p.percent {
+                Some(pct) => format!("◌ {} ({pct}%)", p.label),
+                None => format!("◌ {}…", p.label),
+            },
+            None => "◌ Starting engine…".into(),
+        },
     }
 }
 
@@ -208,9 +229,25 @@ fn is_wsl_missing_text(text: &str) -> bool {
     let lower = text.to_ascii_lowercase();
     lower.contains("command not found")
         || lower.contains("not installed")
+        || lower.contains("not been enabled")
         || lower.contains("optional component")
         || lower.contains("virtual machine platform")
         || lower.contains("wsl.exe --install")
+        || lower.contains("wsl --install")
+        || lower.contains("wsl_e_wsl_optional_component_required")
+        || lower.contains("0x80370102")
+        || lower.contains("0x800701bc")
+}
+
+fn is_wsl2_unsupported_text(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    lower.contains("wsl 2 is not supported")
+        || lower.contains("wsl 2 requires an update")
+        || lower.contains("virtual machine platform")
+        || lower.contains("virtualization in the bios")
+        || lower.contains("hcs_e_hyperv_not_installed")
+        || lower.contains("0x80370102")
+        || lower.contains("0x800701bc")
 }
 
 fn is_no_distro_text(text: &str) -> bool {
@@ -219,23 +256,53 @@ fn is_no_distro_text(text: &str) -> bool {
         || lower.contains("has no installed")
 }
 
-pub(crate) fn classify_distro_availability(distro: &str, list_result: Result<Vec<String>, String>) -> Result<(), String> {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum DistroAvailability {
+    Ready,
+    WslMissing(String),
+    VmMissing(String),
+    Error(String),
+}
+
+pub(crate) fn classify_distro_availability(
+    list_result: Result<Vec<String>, String>,
+    status_result: Option<Result<String, String>>,
+) -> DistroAvailability {
+    let missing_wsl = || {
+        "WSL 2 is not enabled on Windows yet. Click Enable WSL 2 to set it up (Administrator permission and a Windows restart may be required).".to_string()
+    };
+    let missing_vm = || format!(
+        "Docklet VM ({DISTRO}) is not installed yet. Click Install Docklet VM to set it up."
+    );
     match list_result {
-        Err(err) if is_no_distro_text(&err) => Err(
-            "No Linux distributions installed in WSL. Install one first (e.g. \"wsl --install -d Ubuntu\"), then click Recheck.".into(),
-        ),
-        Err(err) if is_wsl_missing_text(&err) => Err(
-            "WSL 2 is not installed on Windows. Run \"wsl --install\" in PowerShell (Administrator), restart Windows, then install Docker inside Linux.".into(),
-        ),
-        Err(err) => Err(format!("Failed to access WSL:\n{err}")),
-        Ok(distros) if distros.is_empty() => Err(
-            "No Linux distributions installed in WSL. Install one first (e.g. \"wsl --install -d Ubuntu\"), then click Recheck.".into(),
-        ),
-        Ok(distros) if distros.iter().any(|d| d.eq_ignore_ascii_case(distro)) => Ok(()),
-        Ok(distros) => Err(format!(
-            "WSL distribution \"{distro}\" not found (available: {}). Choose a distro in Settings.",
-            distros.join(", ")
-        )),
+        Ok(distros) if distros.iter().any(|d| d.eq_ignore_ascii_case(DISTRO)) => DistroAvailability::Ready,
+        Err(err) if is_wsl_missing_text(&err) => DistroAvailability::WslMissing(missing_wsl()),
+        Err(err) if !is_no_distro_text(&err) => DistroAvailability::Error(format!("Failed to access WSL:\n{err}")),
+        _ => match status_result {
+            Some(Ok(text)) if is_wsl2_unsupported_text(&text) => DistroAvailability::WslMissing(missing_wsl()),
+            Some(Err(err)) if is_wsl_missing_text(&err) || is_wsl2_unsupported_text(&err) => {
+                DistroAvailability::WslMissing(missing_wsl())
+            }
+            _ => DistroAvailability::VmMissing(missing_vm()),
+        },
+    }
+}
+
+fn wsl_status() -> Result<String, String> {
+    let mut cmd = Command::new("wsl.exe");
+    cmd.arg("--status");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    let o = output_with_timeout(cmd, Duration::from_secs(10))?;
+    if o.status.success() {
+        let out = decode_output(&o.stdout);
+        let err = decode_output(&o.stderr);
+        Ok(if err.is_empty() { out } else { format!("{out}\n{err}") })
+    } else {
+        Err(command_error(&o, "Failed to query WSL status."))
     }
 }
 
@@ -258,8 +325,23 @@ pub(crate) fn list_distros() -> Result<Vec<String>, String> {
     Ok(parse_distro_list(&o.stdout))
 }
 
-fn verify_distro_available(distro: &str) -> Result<(), String> {
-    classify_distro_availability(distro, list_distros())
+pub(crate) fn check_distro_availability() -> DistroAvailability {
+    let list_result = list_distros();
+    let needs_status = match &list_result {
+        Ok(distros) => !distros.iter().any(|d| d.eq_ignore_ascii_case(DISTRO)),
+        Err(err) => is_no_distro_text(err),
+    };
+    let status_result = if needs_status { Some(wsl_status()) } else { None };
+    classify_distro_availability(list_result, status_result)
+}
+
+fn verify_distro_available() -> Result<(), String> {
+    match check_distro_availability() {
+        DistroAvailability::Ready => Ok(()),
+        DistroAvailability::WslMissing(msg)
+        | DistroAvailability::VmMissing(msg)
+        | DistroAvailability::Error(msg) => Err(msg),
+    }
 }
 
 fn check_engine_within(distro: &str, timeout: Duration) -> Result<(String, u32), String> {
@@ -305,7 +387,7 @@ fn running_distros_raw(timeout: Duration) -> Result<Vec<u8>, String> {
     Ok(o.stdout)
 }
 
-fn is_distro_running_within(distro: &str, timeout: Duration) -> Result<bool, String> {
+pub(crate) fn is_distro_running_within(distro: &str, timeout: Duration) -> Result<bool, String> {
     Ok(running_distro(distro, &running_distros_raw(timeout)?))
 }
 
@@ -324,9 +406,12 @@ fn monitor_engine(app: tauri::AppHandle, engine: Arc<Engine>, tray_status: MenuI
         loop {
             let current = engine.status.lock().unwrap().clone();
             if previous.as_ref() != Some(&current) {
+                let phase_changed = previous.as_ref().map(|p: &Status| p.phase.as_str()) != Some(current.phase.as_str());
                 let _ = tray_status.set_text(format_tray_status(&current));
                 if let Some(tray) = app.tray_by_id("main-tray") {
-                    let _ = tray.set_icon(Some(status_icon(&current.phase)));
+                    if phase_changed {
+                        let _ = tray.set_icon(Some(status_icon(&current.phase)));
+                    }
                     let _ = tray.set_tooltip(Some(format!("Docklet — {}", current.detail)));
                 }
                 previous = Some(current);
@@ -338,18 +423,17 @@ fn monitor_engine(app: tauri::AppHandle, engine: Arc<Engine>, tray_status: MenuI
 
             let Ok(_operation) = engine.operation.try_lock() else { continue };
             if engine.stopping.load(Ordering::SeqCst) { continue; }
-            let distro = engine.current_distro();
-            // Never wake a distro that the user stopped externally just to probe it.
-            let result = match is_distro_running(&distro) {
-                Ok(true) => check_engine(&distro),
-                Ok(false) => verify_distro_available(&distro).and_then(|()| {
-                    Err(format!("{distro} is not running. Click Recheck to start it."))
+            // Never wake the VM if the user stopped it externally just to probe it.
+            let result = match is_distro_running(DISTRO) {
+                Ok(true) => check_engine(DISTRO),
+                Ok(false) => verify_distro_available().and_then(|()| {
+                    Err(format!("{DISTRO} is not running. Click Recheck to start it."))
                 }),
-                Err(err) => verify_distro_available(&distro).and_then(|()| Err(err)),
+                Err(err) => verify_distro_available().and_then(|()| Err(err)),
             };
-            if engine.stopping.load(Ordering::SeqCst) || engine.current_distro() != distro { continue; }
+            if engine.stopping.load(Ordering::SeqCst) { continue; }
             match result {
-                Ok((version, running)) => engine.set("ready", format_ready_detail(&distro, &version, running), running),
+                Ok((version, running)) => engine.set("ready", format_ready_detail(DISTRO, &version, running), running),
                 Err(error) => engine.set("error", error, 0),
             }
         }
@@ -397,10 +481,9 @@ fn start_engine(engine: Arc<Engine>) {
     std::thread::spawn(move || {
         let _operation = engine.operation.lock().unwrap();
         if engine.stopping.load(Ordering::SeqCst) { return; }
-        let distro = engine.current_distro();
         let result = (|| -> Result<(String, u32), String> {
-            verify_distro_available(&distro)?;
-            // Keep the active distro alive while the app is in the tray.
+            verify_distro_available()?;
+            // Keep the Docklet VM alive while the app is in the tray.
             let mut keeper = engine.keeper.lock().unwrap();
             if let Some(child) = keeper.as_mut() {
                 if child.try_wait().map_err(|e| e.to_string())?.is_some() {
@@ -408,40 +491,43 @@ fn start_engine(engine: Arc<Engine>) {
                 }
             }
             if keeper.is_none() {
-                *keeper = Some(wsl(&distro, false, &["sh", "-c", "cat >/dev/null"])
+                *keeper = Some(wsl(DISTRO, false, &["sh", "-c", "cat >/dev/null"])
                     .stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null())
-                    .spawn().map_err(|e| format!("Could not open WSL {distro}: {e}"))?);
+                    .spawn().map_err(|e| format!("Could not open WSL {DISTRO}: {e}"))?);
             }
             drop(keeper);
-            if let Ok(info) = check_engine(&distro) {
+            if let Ok(info) = check_engine(DISTRO) {
                 return Ok(info);
             }
-            engine.set("starting", format!("{distro} is running. Starting Docker service…"), 0);
-            // Only start the existing service; don't install packages or change its boot policy.
-            let o = output(wsl(&distro, true, &["systemctl", "start", "docker"]))?;
+            engine.set_progress(
+                "Starting Docker Engine",
+                format!("{DISTRO} is running. Starting Docker service…"),
+                None,
+            );
+            let o = output(wsl(DISTRO, true, &["systemctl", "start", "docker"]))?;
             if !o.status.success() {
-                return Err(format!("Failed to start Docker in {distro}:\n{}", command_error(&o, "systemctl returned an error.")));
+                return Err(format!("Failed to start Docker in {DISTRO}:\n{}", command_error(&o, "systemctl returned an error.")));
             }
-            check_engine(&distro)
+            check_engine(DISTRO)
         })();
-        if engine.stopping.load(Ordering::SeqCst) || engine.current_distro() != distro { return; }
+        if engine.stopping.load(Ordering::SeqCst) { return; }
         match result {
-            Ok((version, running)) => engine.set("ready", format_ready_detail(&distro, &version, running), running),
+            Ok((version, running)) => engine.set("ready", format_ready_detail(DISTRO, &version, running), running),
             Err(e) => engine.set("error", e, 0),
         }
     });
 }
 
 fn trigger_retry(engine: &Arc<Engine>) {
-    let distro = engine.current_distro();
     {
         let mut status = engine.status.lock().unwrap();
         if engine.stopping.load(Ordering::SeqCst) || status.phase == "starting" { return; }
         *status = Status {
             phase: "starting".into(),
-            detail: format!("Waking {distro} and checking Docker…"),
+            detail: format!("Waking {DISTRO} and checking Docker…"),
             running: 0,
-            distro,
+            distro: DISTRO,
+            progress: None,
         };
     }
     start_engine(engine.clone());
@@ -457,36 +543,117 @@ fn retry(engine: tauri::State<'_, Arc<Engine>>) {
     trigger_retry(engine.inner());
 }
 
-fn switch_distro_locked(app: &tauri::AppHandle, engine: &Arc<Engine>, clean: &str) -> Result<(), String> {
-    if let Some(path) = distro_config_path(app) {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-        }
-        std::fs::write(&path, clean).map_err(|e| e.to_string())?;
-    }
-    release_keeper(engine);
-    *engine.distro.lock().unwrap() = clean.to_string();
-    if let Some(quit) = engine.tray_quit.lock().unwrap().as_ref() {
-        let _ = quit.set_text(format!("Quit & stop {clean}"));
-    }
-    *engine.status.lock().unwrap() = Status {
-        phase: "starting".into(),
-        detail: format!("Waking {clean} and checking Docker…"),
-        running: 0,
-        distro: clean.to_string(),
-    };
-    Ok(())
-}
-
 fn download_rootfs_cmd(url: &str, dest: &Path) -> Command {
     let mut cmd = Command::new("curl.exe");
-    cmd.args(["-fsSL", "--retry", "2", "--connect-timeout", "20", "-o"]).arg(dest).arg(url);
+    cmd.args(["-fL", "--progress-bar", "--retry", "2", "--connect-timeout", "20", "-o"]).arg(dest).arg(url);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x08000000);
     }
     cmd
+}
+
+fn parse_curl_percent(frame: &str) -> Option<u8> {
+    let before_pct = frame.rsplit_once('%')?.0.trim_end();
+    let token = before_pct
+        .rsplit(|c: char| !c.is_ascii_digit() && c != '.')
+        .next()?;
+    let val: f32 = token.parse().ok()?;
+    if !(0.0..=100.0).contains(&val) {
+        return None;
+    }
+    Some(val.round().clamp(0.0, 100.0) as u8)
+}
+
+fn format_download_detail(percent: u8, bytes: u64) -> String {
+    if bytes >= 1_048_576 {
+        format!("Downloading Docklet VM… {percent}% ({:.1} MB)", bytes as f64 / 1_048_576.0)
+    } else {
+        format!("Downloading Docklet VM… {percent}%")
+    }
+}
+
+fn download_rootfs_with_progress(engine: &Arc<Engine>, url: &str, dest: &Path) -> Result<(), String> {
+    let mut cmd = download_rootfs_cmd(url, dest);
+    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
+    let mut child = cmd.spawn().map_err(|e| {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            "Command not found: curl.exe".into()
+        } else {
+            format!("Failed to launch curl.exe: {e}")
+        }
+    })?;
+    let mut stderr = child.stderr.take().ok_or("Could not capture curl progress.")?;
+    let engine_reader = engine.clone();
+    let dest_reader = dest.to_path_buf();
+    let reader = std::thread::spawn(move || {
+        let mut err_lines: Vec<String> = Vec::new();
+        let mut pending = String::new();
+        let mut buf = [0u8; 512];
+        let mut last_pct: Option<u8> = None;
+        loop {
+            match stderr.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => {
+                    pending.push_str(&String::from_utf8_lossy(&buf[..n]));
+                    while let Some(pos) = pending.find(['\r', '\n']) {
+                        let frame: String = pending.drain(..=pos).collect();
+                        let trimmed = frame.trim();
+                        if trimmed.is_empty() {
+                            continue;
+                        }
+                        if let Some(pct) = parse_curl_percent(trimmed) {
+                            let bytes = std::fs::metadata(&dest_reader).map(|m| m.len()).unwrap_or(0);
+                            if last_pct != Some(pct) || bytes > 0 {
+                                last_pct = Some(pct);
+                                engine_reader.set_progress(
+                                    "Downloading Docklet VM",
+                                    format_download_detail(pct, bytes),
+                                    Some(pct),
+                                );
+                            }
+                        } else if !trimmed.chars().all(|c| matches!(c, '#' | '=' | ' ' | '-' | 'O')) {
+                            if err_lines.len() >= 8 {
+                                err_lines.remove(0);
+                            }
+                            err_lines.push(trimmed.to_string());
+                        }
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+        let tail = pending.trim();
+        if !tail.is_empty() && parse_curl_percent(tail).is_none()
+            && !tail.chars().all(|c| matches!(c, '#' | '=' | ' ' | '-' | 'O'))
+        {
+            err_lines.push(tail.to_string());
+        }
+        err_lines.join("\n")
+    });
+
+    let deadline = Instant::now() + Duration::from_secs(600);
+    let status = loop {
+        match child.try_wait().map_err(|e| format!("Failed waiting for curl.exe: {e}"))? {
+            Some(status) => break status,
+            None if Instant::now() >= deadline => {
+                let _ = child.kill();
+                let _ = child.wait();
+                let _ = reader.join();
+                return Err("Timed out while downloading Docklet VM image.".into());
+            }
+            None => std::thread::sleep(Duration::from_millis(100)),
+        }
+    };
+    let err_msg = reader.join().unwrap_or_default();
+    if status.success() {
+        Ok(())
+    } else if !err_msg.is_empty() {
+        Err(err_msg)
+    } else {
+        Err("Failed to download Docklet VM image.".into())
+    }
 }
 
 fn import_distro_cmd(distro: &str, vm_dir: &Path, tarball: &Path) -> Command {
@@ -502,32 +669,89 @@ fn import_distro_cmd(distro: &str, vm_dir: &Path, tarball: &Path) -> Command {
 
 fn managed_vm_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-        return Ok(PathBuf::from(local).join("Docklet").join("vm"));
+        return Ok(PathBuf::from(local).join("Docklet").join(DISTRO));
     }
     app.path()
         .app_local_data_dir()
-        .map(|d| d.join("vm"))
+        .map(|d| d.join(DISTRO))
         .map_err(|e| format!("Could not resolve Docklet VM directory: {e}"))
 }
 
-#[tauri::command]
-async fn set_distro(
-    distro: String,
-    app: tauri::AppHandle,
-    engine: tauri::State<'_, Arc<Engine>>,
+fn enable_wsl_cmd() -> Command {
+    let mut cmd = Command::new("powershell.exe");
+    cmd.args([
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "$ErrorActionPreference='Stop'; $p = Start-Process -FilePath 'wsl.exe' -ArgumentList '--install','--no-distribution' -Verb RunAs -PassThru -Wait; exit $p.ExitCode",
+    ]);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    cmd
+}
+
+fn classify_enable_wsl_outcome(
+    exit_code: Option<i32>,
+    err_text: &str,
+    wsl_ready_after: bool,
 ) -> Result<String, String> {
-    let clean = validate_distro(&distro)?;
+    match exit_code {
+        Some(0) if wsl_ready_after => {
+            Ok("WSL 2 is ready. Click Install Docklet VM to continue.".into())
+        }
+        Some(0) | Some(3010) => {
+            Ok("WSL 2 enabled. Restart Windows, then reopen Docklet to install Docklet VM.".into())
+        }
+        _ => {
+            let lower = err_text.to_ascii_lowercase();
+            if lower.contains("canceled by the user") || lower.contains("cancelled by the user") {
+                Err("Administrator permission was canceled.".into())
+            } else if err_text.trim().is_empty() {
+                Err("Failed to enable WSL 2.".into())
+            } else {
+                Err(err_text.trim().to_string())
+            }
+        }
+    }
+}
+
+#[tauri::command]
+async fn enable_wsl(engine: tauri::State<'_, Arc<Engine>>) -> Result<String, String> {
     if engine.stopping.load(Ordering::SeqCst) {
         return Err("Stopping WSL. Please wait.".into());
     }
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        {
-            let _op = engine.operation.lock().unwrap();
-            switch_distro_locked(&app, &engine, &clean)?;
+        let _op = engine.operation.lock().unwrap();
+        engine.set_progress(
+            "Enabling WSL 2",
+            "Approve the Windows Administrator prompt…",
+            None,
+        );
+        let o = output_with_timeout(enable_wsl_cmd(), Duration::from_secs(600))?;
+        let code = o.status.code();
+        let err_text = if code == Some(0) || code == Some(3010) {
+            String::new()
+        } else {
+            command_error(&o, "Failed to enable WSL 2.")
+        };
+        let wsl_ready_after = if code == Some(0) {
+            matches!(
+                check_distro_availability(),
+                DistroAvailability::Ready | DistroAvailability::VmMissing(_)
+            )
+        } else {
+            false
+        };
+        let result = classify_enable_wsl_outcome(code, &err_text, wsl_ready_after);
+        match &result {
+            Ok(msg) => engine.set("error", msg, 0),
+            Err(err) => engine.set("error", err, 0),
         }
-        start_engine(engine);
-        Ok(clean)
+        result
     })
     .await
     .map_err(|e| e.to_string())?
@@ -544,9 +768,14 @@ async fn install_vm(
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _op = engine.operation.lock().unwrap();
-        let distros = list_distros()?;
-        if distros.iter().any(|d| d.eq_ignore_ascii_case(MANAGED_DISTRO)) {
-            return Err(format!("WSL distribution \"{MANAGED_DISTRO}\" already exists. Select it in Settings."));
+        match check_distro_availability() {
+            DistroAvailability::Ready => {
+                return Err(format!("Docklet VM ({DISTRO}) is already installed."));
+            }
+            DistroAvailability::WslMissing(msg) | DistroAvailability::Error(msg) => {
+                return Err(msg);
+            }
+            DistroAvailability::VmMissing(_) => {}
         }
         let vm_dir = managed_vm_dir(&app)?;
         if vm_dir.join("ext4.vhdx").exists() {
@@ -556,17 +785,22 @@ async fn install_vm(
         let tmp_tar = vm_dir.join("docklet-debian.tar.gz.part");
 
         let outcome = (|| -> Result<(), String> {
-            engine.set("starting", "Downloading Docklet VM (~150 MB)…", 0);
-            let dl = output_with_timeout(download_rootfs_cmd(ROOTFS_URL, &tmp_tar), Duration::from_secs(600))?;
-            if !dl.status.success() {
-                return Err(command_error(&dl, "Failed to download Docklet VM image."));
-            }
+            engine.set_progress(
+                "Downloading Docklet VM",
+                "Connecting to GitHub Releases (~150 MB)…",
+                None,
+            );
+            download_rootfs_with_progress(&engine, ROOTFS_URL, &tmp_tar)?;
             let size = std::fs::metadata(&tmp_tar).map(|m| m.len()).unwrap_or(0);
             if size < 1_000_000 {
                 return Err("Downloaded VM image looks incomplete. Please try again.".into());
             }
-            engine.set("starting", "Importing Docklet VM into WSL 2…", 0);
-            let imp = output_with_timeout(import_distro_cmd(MANAGED_DISTRO, &vm_dir, &tmp_tar), Duration::from_secs(180))?;
+            engine.set_progress(
+                "Importing into WSL 2",
+                format!("Creating {DISTRO} virtual disk…"),
+                None,
+            );
+            let imp = output_with_timeout(import_distro_cmd(DISTRO, &vm_dir, &tmp_tar), Duration::from_secs(180))?;
             if !imp.status.success() {
                 return Err(command_error(&imp, "Failed to import Docklet VM into WSL 2."));
             }
@@ -578,38 +812,65 @@ async fn install_vm(
             engine.set("error", &err, 0);
             return Err(err);
         }
-        switch_distro_locked(&app, &engine, MANAGED_DISTRO)?;
+        release_keeper(&engine);
+        engine.set_progress(
+            "Setting up Docklet VM",
+            format!("Booting {DISTRO} and starting Docker Engine…"),
+            None,
+        );
         drop(_op);
         start_engine(engine);
-        Ok(format!("Installed and switched to {MANAGED_DISTRO}."))
+        Ok(format!("Installed {DISTRO}."))
     })
     .await
     .map_err(|e| e.to_string())?
 }
 
+fn unregister_distro_cmd(distro: &str) -> Command {
+    let mut cmd = Command::new("wsl.exe");
+    cmd.args(["--unregister", distro]);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    cmd
+}
+
 #[tauri::command]
-async fn install_bridge(engine: tauri::State<'_, Arc<Engine>>) -> Result<String, String> {
-    let distro = engine.current_distro();
+async fn reset_vm(
+    app: tauri::AppHandle,
+    engine: tauri::State<'_, Arc<Engine>>,
+) -> Result<String, String> {
+    if engine.stopping.load(Ordering::SeqCst) {
+        return Err("Stopping WSL. Please wait.".into());
+    }
+    let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let mut cmd = Command::new("powershell.exe");
-        cmd.args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            &format!("& {{\n{}\n}} -Install -Distro '{distro}'", include_str!("../powershell-bridge.ps1")),
-        ]);
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x08000000);
+        let _op = engine.operation.lock().unwrap();
+        release_keeper(&engine);
+        engine.set_progress("Resetting Docklet VM", format!("Removing {DISTRO}…"), None);
+        let o = output_with_timeout(unregister_distro_cmd(DISTRO), Duration::from_secs(60))?;
+        if !o.status.success() {
+            let err = command_error(&o, "Failed to unregister Docklet VM.");
+            let lower = err.to_ascii_lowercase();
+            let already_gone = lower.contains("no distribution") || lower.contains("not found") || lower.contains("0x80070490");
+            if !already_gone {
+                engine.set("error", &err, 0);
+                return Err(err);
+            }
         }
-        let o = output(cmd)?;
-        if o.status.success() {
-            Ok(decode_output(&o.stdout))
-        } else {
-            Err(command_error(&o, "Failed to install PowerShell bridge."))
+        if let Ok(vm_dir) = managed_vm_dir(&app) {
+            if vm_dir.exists() {
+                let _ = std::fs::remove_dir_all(&vm_dir);
+            }
         }
-    }).await.map_err(|e| e.to_string())?
+        let msg = format!("Docklet VM ({DISTRO}) was removed. Click Install Docklet VM to set it up again.");
+        engine.set("error", &msg, 0);
+        Ok(msg)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 fn arg_value(name: &str) -> Option<String> {
@@ -713,21 +974,22 @@ fn quit_and_stop(app: &tauri::AppHandle) {
     if engine.stopping.load(Ordering::SeqCst) || engine.confirming.swap(true, Ordering::SeqCst) { return; }
     let app = app.clone();
     std::thread::spawn(move || {
-        let distro = engine.current_distro();
         // Fast pre-check so Exit stays responsive even if WSL is missing or wedged.
         let quick = Duration::from_secs(5);
-        let running_state = is_distro_running_within(&distro, quick);
+        let running_state = is_distro_running_within(DISTRO, quick);
         let needs_terminate = match &running_state {
             Ok(true) => true,
             Ok(false) => false,
-            // If WSL or the distro isn't installed at all, exit cleanly instead of trapping the user.
-            Err(_) => verify_distro_available(&distro).is_ok(),
+            // If WSL or the VM isn't installed at all, exit cleanly instead of trapping the user.
+            Err(_) => verify_distro_available().is_ok(),
         };
         if !needs_terminate {
             engine.stopping.store(true, Ordering::SeqCst);
             engine.confirming.store(false, Ordering::SeqCst);
             let _operation = engine.operation.lock().unwrap();
             release_keeper(&engine);
+            #[cfg(windows)]
+            if let Some(p) = engine.pipe.lock().unwrap().take() { p.stop(); }
             if matches!(running_state, Ok(false)) && matches!(any_distro_running_within(quick), Ok(false)) {
                 let _ = output_with_timeout(shutdown_wsl_vm(), Duration::from_secs(15));
             }
@@ -735,27 +997,29 @@ fn quit_and_stop(app: &tauri::AppHandle) {
             return;
         }
         let running = match running_state {
-            Ok(true) => check_engine_within(&distro, quick).map(|(_, n)| n).unwrap_or_else(|_| engine.status.lock().unwrap().running),
+            Ok(true) => check_engine_within(DISTRO, quick).map(|(_, n)| n).unwrap_or_else(|_| engine.status.lock().unwrap().running),
             _ => engine.status.lock().unwrap().running,
         };
-        if running > 0 && !confirm_shutdown(&distro, running) {
+        if running > 0 && !confirm_shutdown(DISTRO, running) {
             engine.confirming.store(false, Ordering::SeqCst);
             return;
         }
         engine.stopping.store(true, Ordering::SeqCst);
         engine.confirming.store(false, Ordering::SeqCst);
-        engine.set("stopping", format!("Stopping {distro}, including running containers and terminals…"), 0);
+        engine.set("stopping", format!("Stopping {DISTRO}, including running containers and terminals…"), 0);
 
         // Finish any startup/retry first so it can't restart WSL after termination.
         let _operation = engine.operation.lock().unwrap();
         release_keeper(&engine);
-        let result = output(terminate_distro(&distro)).and_then(|o| {
+        let result = output(terminate_distro(DISTRO)).and_then(|o| {
             if o.status.success() { Ok(()) } else {
                 Err(command_error(&o, "wsl --terminate returned an error."))
             }
         });
         match result {
             Ok(()) => {
+                #[cfg(windows)]
+                if let Some(p) = engine.pipe.lock().unwrap().take() { p.stop(); }
                 // Only shut down the WSL 2 VM (vmmemWSL) when no other distros are running.
                 if matches!(any_distro_running_within(quick), Ok(false)) {
                     let _ = output_with_timeout(shutdown_wsl_vm(), Duration::from_secs(15));
@@ -763,7 +1027,7 @@ fn quit_and_stop(app: &tauri::AppHandle) {
                 app.exit(0);
             }
             Err(error) => {
-                engine.set("error", format!("Failed to stop {distro}. Choose Quit in the tray to try again.\n{error}"), 0);
+                engine.set("error", format!("Failed to stop {DISTRO}. Choose Quit in the tray to try again.\n{error}"), 0);
                 engine.stopping.store(false, Ordering::SeqCst);
                 show_window(&app);
             }
@@ -771,13 +1035,13 @@ fn quit_and_stop(app: &tauri::AppHandle) {
     });
 }
 
-fn setup_tray(app: &tauri::App, distro: &str) -> tauri::Result<(MenuItem<tauri::Wry>, MenuItem<tauri::Wry>)> {
+fn setup_tray(app: &tauri::App) -> tauri::Result<MenuItem<tauri::Wry>> {
     let status_item = MenuItem::with_id(app, "status", "◌ Starting engine…", false, None::<&str>)?;
     let sep1 = PredefinedMenuItem::separator(app)?;
     let open = MenuItem::with_id(app, "open", "Open Docklet", true, None::<&str>)?;
     let recheck = MenuItem::with_id(app, "retry", "Recheck", true, None::<&str>)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
-    let quit = MenuItem::with_id(app, "quit", format!("Quit & stop {distro}"), true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", format!("Quit & stop {DISTRO}"), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&status_item, &sep1, &open, &recheck, &sep2, &quit])?;
     TrayIconBuilder::with_id("main-tray")
         .icon(status_icon("starting"))
@@ -796,24 +1060,25 @@ fn setup_tray(app: &tauri::App, distro: &str) -> tauri::Result<(MenuItem<tauri::
             }
         })
         .build(app)?;
-    Ok((status_item, quit))
+    Ok(status_item)
 }
 
 fn main() {
     let shot = arg_value("--screenshot");
     let engine = Arc::new(Engine {
-        distro: Mutex::new(DEFAULT_DISTRO.into()),
         status: Mutex::new(Status {
             phase: "starting".into(),
-            detail: format!("Waking {DEFAULT_DISTRO} and checking Docker…"),
+            detail: format!("Waking {DISTRO} and checking Docker…"),
             running: 0,
-            distro: DEFAULT_DISTRO.into(),
+            distro: DISTRO,
+            progress: None,
         }),
         keeper: Mutex::new(None),
         operation: Mutex::new(()),
         stopping: AtomicBool::new(false),
         confirming: AtomicBool::new(false),
-        tray_quit: Mutex::new(None),
+        #[cfg(windows)]
+        pipe: Mutex::new(None),
     });
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
@@ -823,12 +1088,12 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             status,
             retry,
-            set_distro,
+            enable_wsl,
             install_vm,
-            install_bridge,
+            reset_vm,
             integration::integration_status,
             integration::set_autostart,
-            integration::test_bridge,
+            integration::open_project_repo,
             docker::docker_list_containers,
             docker::docker_list_images,
             docker::docker_list_volumes,
@@ -839,16 +1104,26 @@ fn main() {
             docker::docker_remove_volume,
             docker::docker_remove_network,
             docker::docker_logs,
-            docker::docker_prune
+            docker::docker_prune,
+            docker::docker_open_shell,
+            docker::open_port,
+            docker::docker_hub_status,
+            docker::docker_hub_my_repos,
+            docker::docker_hub_tags,
+            docker::docker_hub_login,
+            docker::docker_hub_logout,
+            docker::docker_search_hub,
+            docker::docker_pull_image
         ])
         .setup(move |app| {
-            let distro = load_saved_distro(app.handle());
-            *engine.distro.lock().unwrap() = distro.clone();
-            engine.set("starting", format!("Waking {distro} and checking Docker…"), 0);
-            let (tray_status, tray_quit) = setup_tray(app, &distro)?;
-            *engine.tray_quit.lock().unwrap() = Some(tray_quit);
+            let tray_status = setup_tray(app)?;
             // Set WSL idle memory reclaim before waking WSL so cold launches pick it up immediately.
             integration::ensure_wsl_memory_reclaim();
+            std::thread::spawn(integration::ensure_docker_cli_on_path);
+            #[cfg(windows)]
+            {
+                *engine.pipe.lock().unwrap() = Some(pipe::start_docker_pipe(engine.clone()));
+            }
             start_engine(engine.clone());
             monitor_engine(app.handle().clone(), engine, tray_status);
             if let Some(path) = shot {
@@ -903,28 +1178,62 @@ mod tests {
 
     #[test]
     fn classifies_missing_wsl_empty_distros_and_missing_target() {
-        let missing_wsl = classify_distro_availability(
-            "Ubuntu",
-            Err("Command not found: wsl.exe".into()),
-        ).unwrap_err();
-        assert!(missing_wsl.contains("WSL 2 is not installed"));
+        assert!(matches!(
+            classify_distro_availability(Err("Command not found: wsl.exe".into()), None),
+            DistroAvailability::WslMissing(_)
+        ));
 
-        let no_distro = classify_distro_availability("Ubuntu", Ok(Vec::new())).unwrap_err();
-        assert!(no_distro.contains("No Linux distributions installed"));
+        // Store WSL 2 ready (even when WSL 1 optional component note is printed):
+        let win11_store_status = Ok(
+            "Default Version: 2\r\nWSL 1 is not supported with your current machine configuration.\r\nPlease enable the \"Windows Subsystem for Linux\" optional component to use WSL 1.".into(),
+        );
+        assert!(matches!(
+            classify_distro_availability(Ok(Vec::new()), Some(win11_store_status.clone())),
+            DistroAvailability::VmMissing(_)
+        ));
+        assert!(matches!(
+            classify_distro_availability(
+                Err("Windows Subsystem for Linux has no installed distributions.".into()),
+                Some(win11_store_status.clone()),
+            ),
+            DistroAvailability::VmMissing(_)
+        ));
+        assert!(matches!(
+            classify_distro_availability(
+                Ok(vec!["Ubuntu".into(), "Debian".into()]),
+                Some(win11_store_status),
+            ),
+            DistroAvailability::VmMissing(_)
+        ));
 
-        let no_distro_msg = classify_distro_availability(
-            "Ubuntu",
-            Err("Windows Subsystem for Linux has no installed distributions.".into()),
-        ).unwrap_err();
-        assert!(no_distro_msg.contains("No Linux distributions installed"));
+        // WSL 1 installed, Virtual Machine Platform (WSL 2) missing:
+        let wsl2_disabled = Ok(
+            "WSL 2 is not supported with your current machine configuration.\r\nPlease enable the \"Virtual Machine Platform\" optional component.".into(),
+        );
+        assert!(matches!(
+            classify_distro_availability(Ok(vec!["Ubuntu".into()]), Some(wsl2_disabled)),
+            DistroAvailability::WslMissing(_)
+        ));
 
-        let wrong_distro = classify_distro_availability(
-            "Ubuntu",
-            Ok(vec!["Ubuntu-24.04".into(), "Debian".into()]),
-        ).unwrap_err();
-        assert!(wrong_distro.contains("not found") && wrong_distro.contains("Ubuntu-24.04"));
+        assert_eq!(
+            classify_distro_availability(Ok(vec!["Ubuntu".into(), "docklet-machine".into()]), None),
+            DistroAvailability::Ready
+        );
+        assert_eq!(
+            classify_distro_availability(Ok(vec!["DOCKLET-MACHINE".into()]), None),
+            DistroAvailability::Ready
+        );
+    }
 
-        assert!(classify_distro_availability("ubuntu", Ok(vec!["Ubuntu".into()])).is_ok());
+    #[test]
+    fn classifies_enable_wsl_exit_codes_and_uac_cancel() {
+        assert!(classify_enable_wsl_outcome(Some(0), "", true).unwrap().contains("Install Docklet VM"));
+        assert!(classify_enable_wsl_outcome(Some(0), "", false).unwrap().contains("Restart Windows"));
+        assert!(classify_enable_wsl_outcome(Some(3010), "", false).unwrap().contains("Restart Windows"));
+        assert_eq!(
+            classify_enable_wsl_outcome(Some(1), "This command cannot be run due to the error: The operation was canceled by the user.", false).unwrap_err(),
+            "Administrator permission was canceled."
+        );
     }
 
     #[test]
@@ -1000,26 +1309,46 @@ mod tests {
 
     #[test]
     fn formats_status_and_tray_label() {
-        assert_eq!(format_ready_detail("Debian", "29.1.3", 0), "Docker 29.1.3 · Debian (WSL 2)");
-        assert_eq!(format_ready_detail("Ubuntu", "29.1.3", 1), "Docker 29.1.3 · 1 running container");
-        assert_eq!(format_ready_detail("Ubuntu", "29.1.3", 3), "Docker 29.1.3 · 3 running containers");
+        assert_eq!(format_ready_detail(DISTRO, "29.1.3", 0), "Docker 29.1.3 · docklet-machine (WSL 2)");
+        assert_eq!(format_ready_detail(DISTRO, "29.1.3", 1), "Docker 29.1.3 · 1 running container");
+        assert_eq!(format_ready_detail(DISTRO, "29.1.3", 3), "Docker 29.1.3 · 3 running containers");
         assert_eq!(
-            format_tray_status(&Status { phase: "ready".into(), detail: String::new(), running: 2, distro: "Ubuntu".into() }),
+            format_tray_status(&Status { phase: "ready".into(), detail: String::new(), running: 2, distro: DISTRO, progress: None }),
             "● Ready · 2 running containers"
         );
         assert_eq!(
-            format_tray_status(&Status { phase: "error".into(), detail: String::new(), running: 0, distro: "Debian".into() }),
+            format_tray_status(&Status { phase: "error".into(), detail: String::new(), running: 0, distro: DISTRO, progress: None }),
             "✕ Action needed"
+        );
+        assert_eq!(
+            format_tray_status(&Status {
+                phase: "starting".into(),
+                detail: String::new(),
+                running: 0,
+                distro: DISTRO,
+                progress: Some(Progress { label: "Downloading Docklet VM".into(), percent: Some(42) }),
+            }),
+            "◌ Downloading Docklet VM (42%)"
+        );
+        assert_eq!(
+            format_tray_status(&Status {
+                phase: "starting".into(),
+                detail: String::new(),
+                running: 0,
+                distro: DISTRO,
+                progress: Some(Progress { label: "Importing into WSL 2".into(), percent: None }),
+            }),
+            "◌ Importing into WSL 2…"
         );
     }
 
     #[test]
     fn running_list_handles_windows_encoding_and_exact_distro_name() {
-        let encoded: Vec<u8> = "Ubuntu\r\ndocker-desktop\r\n".encode_utf16().flat_map(u16::to_le_bytes).collect();
-        assert!(running_distro("Ubuntu", &encoded));
-        assert!(running_distro("ubuntu", b"Ubuntu\n"));
-        assert!(!running_distro("Ubuntu", b"Ubuntu-24.04\ndocker-desktop\n"));
-        assert!(!running_distro("Ubuntu", b""));
+        let encoded: Vec<u8> = "docklet-machine\r\ndocker-desktop\r\n".encode_utf16().flat_map(u16::to_le_bytes).collect();
+        assert!(running_distro(DISTRO, &encoded));
+        assert!(running_distro(DISTRO, b"DOCKLET-MACHINE\n"));
+        assert!(!running_distro(DISTRO, b"docklet\ndocker-desktop\n"));
+        assert!(!running_distro(DISTRO, b""));
         assert!(has_any_running_distro(&encoded));
         assert!(has_any_running_distro(b"docker-desktop\r\n"));
         assert!(!has_any_running_distro(b""));
@@ -1027,33 +1356,48 @@ mod tests {
     }
 
     #[test]
-    fn shutdown_targets_only_selected_distro() {
-        let cmd = terminate_distro("Ubuntu-24.04");
+    fn shutdown_targets_only_docklet_machine() {
+        let cmd = terminate_distro(DISTRO);
         let args: Vec<_> = cmd.get_args().map(|s| s.to_string_lossy().into_owned()).collect();
-        assert_eq!(args, ["--terminate", "Ubuntu-24.04"]);
+        assert_eq!(args, ["--terminate", "docklet-machine"]);
         let vm = shutdown_wsl_vm();
         let vm_args: Vec<_> = vm.get_args().map(|s| s.to_string_lossy().into_owned()).collect();
         assert_eq!(vm_args, ["--shutdown"]);
     }
 
     #[test]
-    fn engine_uses_selected_distro_not_desktop() {
-        let cmd = wsl("Debian", false, &["docker", "info"]);
+    fn engine_uses_docklet_machine_not_desktop() {
+        let cmd = wsl(DISTRO, false, &["docker", "info"]);
         let args: Vec<_> = cmd.get_args().map(|s| s.to_string_lossy().into_owned()).collect();
-        assert_eq!(args, ["-d", "Debian", "-e", "docker", "info"]);
-        let root = wsl("Debian", true, &["systemctl", "start", "docker"]);
+        assert_eq!(args, ["-d", "docklet-machine", "-e", "docker", "info"]);
+        let root = wsl(DISTRO, true, &["systemctl", "start", "docker"]);
         let args: Vec<_> = root.get_args().map(|s| s.to_string_lossy().into_owned()).collect();
-        assert_eq!(args, ["-d", "Debian", "-u", "root", "-e", "systemctl", "start", "docker"]);
+        assert_eq!(args, ["-d", "docklet-machine", "-u", "root", "-e", "systemctl", "start", "docker"]);
     }
 
     #[test]
     fn builds_rootfs_download_and_wsl_import_commands() {
         let dl = download_rootfs_cmd(ROOTFS_URL, Path::new(r"C:\tmp\rootfs.tar.gz.part"));
         let dl_args: Vec<_> = dl.get_args().map(|s| s.to_string_lossy().into_owned()).collect();
-        assert_eq!(dl_args, ["-fsSL", "--retry", "2", "--connect-timeout", "20", "-o", r"C:\tmp\rootfs.tar.gz.part", ROOTFS_URL]);
+        assert_eq!(dl_args, ["-fL", "--progress-bar", "--retry", "2", "--connect-timeout", "20", "-o", r"C:\tmp\rootfs.tar.gz.part", ROOTFS_URL]);
 
-        let imp = import_distro_cmd(MANAGED_DISTRO, Path::new(r"C:\vm"), Path::new(r"C:\tmp\rootfs.tar.gz.part"));
+        let imp = import_distro_cmd(DISTRO, Path::new(r"C:\vm"), Path::new(r"C:\tmp\rootfs.tar.gz.part"));
         let imp_args: Vec<_> = imp.get_args().map(|s| s.to_string_lossy().into_owned()).collect();
-        assert_eq!(imp_args, ["--import", "docklet", r"C:\vm", r"C:\tmp\rootfs.tar.gz.part", "--version", "2"]);
+        assert_eq!(imp_args, ["--import", "docklet-machine", r"C:\vm", r"C:\tmp\rootfs.tar.gz.part", "--version", "2"]);
+
+        let unreg = unregister_distro_cmd(DISTRO);
+        let unreg_args: Vec<_> = unreg.get_args().map(|s| s.to_string_lossy().into_owned()).collect();
+        assert_eq!(unreg_args, ["--unregister", "docklet-machine"]);
+    }
+
+    #[test]
+    fn parses_curl_progress_bar_percentages() {
+        assert_eq!(parse_curl_percent("#=#=#"), None);
+        assert_eq!(parse_curl_percent("###########                                                       18.4%"), Some(18));
+        assert_eq!(parse_curl_percent("################################################################# 99.6%"), Some(100));
+        assert_eq!(parse_curl_percent("################################################################## 100.0%"), Some(100));
+        assert_eq!(parse_curl_percent("curl: (22) The requested URL returned error: 404"), None);
+        assert_eq!(format_download_detail(42, 65_011_712), "Downloading Docklet VM… 42% (62.0 MB)");
+        assert_eq!(format_download_detail(0, 512), "Downloading Docklet VM… 0%");
     }
 }

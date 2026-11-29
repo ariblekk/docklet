@@ -1,7 +1,16 @@
 [package]
 name = "docklet"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
+default-run = "docklet"
+
+[[bin]]
+name = "docklet"
+path = "src/main.rs"
+
+[[bin]]
+name = "docker"
+path = "src/bin/docker.rs"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -17,6 +26,11 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 windows-sys = { version = "0.59", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
     "Win32_Storage_Xps",
+    "Win32_System_IO",
+    "Win32_System_Pipes",
+    "Win32_System_Threading",
     "Win32_UI_WindowsAndMessaging",
 ] }

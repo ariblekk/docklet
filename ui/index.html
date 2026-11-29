@@ -194,9 +194,9 @@
   .nav-item:hover:not(:disabled) { background: var(--hover); border-color: transparent; box-shadow: none; }
   .nav-item:active:not(:disabled) { background: #e4e4e7; border-color: transparent; box-shadow: none; transform: none; }
   .nav-item.active {
-    background: var(--surface);
-    border-color: var(--border);
-    box-shadow: var(--shadow-xs);
+    background: var(--hover);
+    border-color: transparent;
+    box-shadow: none;
     color: var(--ink);
   }
   .nav-item.active svg { color: var(--ink); }
@@ -245,8 +245,47 @@
   }
   .search::placeholder { color: #a1a1aa; }
   .search:focus { outline: none; border-color: #a1a1aa; box-shadow: 0 0 0 3px rgba(24, 24, 27, .07); }
-  .check-inline { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--ink-2); white-space: nowrap; user-select: none; cursor: pointer; }
-  .check-inline input { accent-color: #18181b; margin: 0; }
+  input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+  .check-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-2);
+    white-space: nowrap;
+    user-select: none;
+    cursor: pointer;
+  }
+  .check-inline input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    flex-shrink: 0;
+    border-radius: 4px;
+    border: 1px solid var(--border-strong);
+    background-color: var(--surface);
+    box-shadow: var(--shadow-xs);
+    cursor: pointer;
+    transition: background-color .12s ease, border-color .12s ease, box-shadow .12s ease;
+  }
+  .check-inline:hover input[type="checkbox"]:not(:disabled):not(:checked) { border-color: #a1a1aa; }
+  .check-inline input[type="checkbox"]:checked {
+    border-color: #18181b;
+    background-color: #18181b;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 4.8' stroke='%23ffffff' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 11px 11px;
+    box-shadow: none;
+  }
+  .check-inline input[type="checkbox"]:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(24, 24, 27, .12);
+  }
+  .check-inline input[type="checkbox"]:disabled { opacity: .5; cursor: not-allowed; }
 
   .pages { flex: 1; min-height: 0; display: flex; }
   .view { flex: 1; display: none; flex-direction: column; min-width: 0; min-height: 0; }
@@ -269,8 +308,99 @@
   .home-actions { margin-top: 8px; display: flex; gap: 8px; }
   .tray-hint { color: #a1a1aa; font-size: 11.5px; }
 
+  /* Progress loader */
+  .progress-wrap { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+  .progress-wrap[hidden] { display: none; }
+  #overview-progress { max-width: 300px; margin-top: 2px; text-align: left; }
+  .progress-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; font-weight: 500; color: var(--ink-2); }
+  .progress-meta .pct { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .progress-track {
+    position: relative;
+    width: 100%;
+    height: 6px;
+    border-radius: 99px;
+    background: var(--border);
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 99px;
+    background: #18181b;
+    transition: width .3s ease;
+  }
+  .progress-track.indeterminate .progress-fill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 38%;
+    transition: none;
+    animation: progress-slide 1.25s cubic-bezier(.4, 0, .2, 1) infinite;
+  }
+  @keyframes progress-slide {
+    0% { transform: translateX(-110%); }
+    100% { transform: translateX(300%); }
+  }
+
+  /* Segmented tabs (Images: Local / Hub) */
+  .list-controls { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 2px; flex-shrink: 0; }
+  .list-controls[hidden] { display: none; }
+  .seg-tabs {
+    display: inline-flex;
+    align-self: flex-start;
+    padding: 2px;
+    gap: 2px;
+    border-radius: 8px;
+    background: var(--hover);
+    border: 1px solid var(--border);
+  }
+  .seg-tab {
+    height: 25px;
+    padding: 0 12px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    box-shadow: none;
+  }
+  .seg-tab:hover:not(:disabled),
+  .seg-tab.active {
+    background: var(--surface);
+    color: var(--ink);
+    border-color: var(--border);
+    box-shadow: var(--shadow-xs);
+  }
+  .hub-search-bar { display: flex; gap: 6px; align-items: center; }
+  .hub-search-bar[hidden] { display: none; }
+  .hub-search-bar .input { flex: 1; min-width: 0; }
+  .quick-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 6px; }
+  .quick-chip { height: 24px; padding: 0 9px; font-size: 11px; font-weight: 500; border-radius: 99px; box-shadow: none; }
+  .hub-stars { font-size: 10.5px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+  .pull-btn { height: 26px; padding: 0 9px; font-size: 11.5px; gap: 5px; }
+  .spinner {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: 1.75px solid rgba(24, 24, 27, .18);
+    border-top-color: var(--ink);
+    animation: spin .75s linear infinite;
+    flex-shrink: 0;
+  }
+  .hub-pull-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    box-shadow: var(--shadow-xs);
+  }
+  .hub-pull-title { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+  .hub-pull-title strong { font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hub-pull-stage { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
   /* Resource lists (grouped list) */
-  .res-list { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px; }
+  .res-list { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 12px; }
   .res-list::-webkit-scrollbar, .sidebar::-webkit-scrollbar, #view-settings::-webkit-scrollbar, .logs::-webkit-scrollbar { width: 8px; }
   .res-list::-webkit-scrollbar-thumb, .sidebar::-webkit-scrollbar-thumb, #view-settings::-webkit-scrollbar-thumb, .logs::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 99px; }
   .res-list::-webkit-scrollbar-track, .sidebar::-webkit-scrollbar-track, #view-settings::-webkit-scrollbar-track, .logs::-webkit-scrollbar-track { background: transparent; }
@@ -278,36 +408,59 @@
   .list-group {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 8px;
     box-shadow: var(--shadow-xs);
     overflow: hidden;
   }
   .item {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 10px 13px;
+    gap: 8px;
+    padding: 6px 10px;
+    min-height: 40px;
     transition: background .1s ease;
   }
   .item + .item { border-top: 1px solid var(--border); }
   .item:hover { background: #fafafb; }
-  .item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .item-title { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 500; color: var(--ink); min-width: 0; }
+  .item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0; }
+  .item-title { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; line-height: 1.35; color: var(--ink); min-width: 0; }
   .item-title .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .item-sub { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .item-sub.mono { font-family: Consolas, ui-monospace, monospace; font-size: 11px; }
+  .port-chips { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .port-chip {
+    height: 18px;
+    padding: 0 5px;
+    gap: 2px;
+    font-family: Consolas, ui-monospace, monospace;
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--ink-2);
+    background: var(--subtle);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    box-shadow: none;
+  }
+  .port-chip:hover:not(:disabled) {
+    background: var(--surface);
+    border-color: var(--border-strong);
+    color: var(--ink);
+    box-shadow: none;
+  }
+  .port-chip svg { color: var(--muted); }
+  .port-chip:hover svg { color: var(--ink); }
+  .item-sub { color: var(--muted); font-size: 11px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item-sub.mono { font-family: Consolas, ui-monospace, monospace; font-size: 10.5px; }
   .item-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
-  .item-actions .icon-btn { width: 27px; height: 27px; border-radius: 6px; }
+  .item-actions .icon-btn { width: 24px; height: 24px; border-radius: 5px; }
   .item-actions .icon-btn.destructive:hover:not(:disabled) { background: #fee2e2; color: #b91c1c; }
   .item-actions .icon-btn:disabled { background: transparent; opacity: .35; }
-  .item-figure { flex-shrink: 0; text-align: right; display: flex; flex-direction: column; gap: 1px; }
-  .item-figure strong { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .item-figure span { font-size: 11px; color: var(--muted); }
+  .item-figure { flex-shrink: 0; text-align: right; display: flex; flex-direction: column; gap: 0; }
+  .item-figure strong { font-size: 11.5px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
+  .item-figure span { font-size: 10.5px; line-height: 1.25; color: var(--muted); }
 
-  .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: #a1a1aa; }
-  .dot[data-state="running"] { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, .16); }
-  .dot[data-state="paused"] { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, .16); }
-  .dot[data-state="created"] { background: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .16); }
+  .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: #a1a1aa; }
+  .dot[data-state="running"] { background: #22c55e; box-shadow: 0 0 0 2.5px rgba(34, 197, 94, .16); }
+  .dot[data-state="paused"] { background: #f59e0b; box-shadow: 0 0 0 2.5px rgba(245, 158, 11, .16); }
+  .dot[data-state="created"] { background: #3b82f6; box-shadow: 0 0 0 2.5px rgba(59, 130, 246, .16); }
   .dot[data-state="exited"], .dot[data-state="dead"] { background: #a1a1aa; }
 
   .empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 56px 24px; color: var(--muted); font-size: 12.5px; text-align: center; }
@@ -343,74 +496,89 @@
   .pill[data-state="warn"] { color: #92400e; background: #fffbeb; border-color: #fde68a; }
   .note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
   .row { display: flex; gap: 8px; align-items: center; }
-
-  /* Base UI / shadcn Select */
-  .ui-select { position: relative; flex: 1; min-width: 0; }
-  .select-trigger {
+  .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .input {
+    height: 31px;
     width: 100%;
-    height: 32px;
     padding: 0 10px;
-    justify-content: space-between;
-    font-weight: 400;
-    background: var(--surface);
-    border: 1px solid var(--border-strong);
-    border-bottom-color: var(--border-strong);
     border-radius: 7px;
-    box-shadow: var(--shadow-xs);
-    color: var(--ink);
-  }
-  .select-trigger:hover:not(:disabled) {
-    background: #fcfcfd;
-    border-color: #bcbcc4;
-    box-shadow: var(--shadow-xs);
-  }
-  .select-trigger:active:not(:disabled) {
-    background: var(--surface);
-    box-shadow: var(--shadow-xs);
-    transform: none;
-  }
-  .select-trigger[aria-expanded="true"] {
-    border-color: #a1a1aa;
-    box-shadow: 0 0 0 3px rgba(24, 24, 27, .07);
-  }
-  .select-trigger .select-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .select-trigger svg { flex-shrink: 0; color: var(--muted); transition: transform .15s ease; }
-  .select-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
-
-  .select-menu {
-    position: fixed;
-    z-index: 100;
-    background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 4px;
-    box-shadow: 0 10px 24px -4px rgba(9, 9, 11, .12), 0 2px 6px rgba(9, 9, 11, .06);
-    max-height: 200px;
-    overflow-y: auto;
-    animation: pop .11s cubic-bezier(.16, 1, .3, 1);
+    background: var(--surface);
+    color: var(--ink);
+    font: 12px/1 var(--font);
+    box-shadow: var(--shadow-xs);
+    transition: border-color .14s ease, box-shadow .14s ease;
   }
-  @keyframes pop {
-    from { opacity: 0; transform: scale(.98); }
-    to { opacity: 1; transform: scale(1); }
+  .input::placeholder { color: #a1a1aa; }
+  .input:focus { outline: none; border-color: #a1a1aa; box-shadow: 0 0 0 3px rgba(24, 24, 27, .07); }
+  .input:disabled { opacity: .6; cursor: not-allowed; }
+  .hub-form { display: flex; flex-direction: column; gap: 10px; }
+  .hub-form[hidden], .hub-profile[hidden], .card-footer[hidden] { display: none; }
+  .hub-profile { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .hub-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(180deg, #323238 0%, #18181b 100%);
+    color: #fafafa;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18);
   }
-  .select-item {
+  .hub-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .hub-section-label { font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding: 2px 4px 6px; }
+  .hub-identity { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .hub-name { font-size: 13px; font-weight: 600; color: var(--ink); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hub-email { font-size: 11.5px; color: var(--muted); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card-footer {
+    margin: 4px -14px -13px;
+    padding: 9px 14px;
+    border-top: 1px solid var(--border);
+    background: var(--subtle);
+    border-radius: 0 0 9px 9px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .settings-footer {
+    margin-top: auto;
+    padding: 10px 2px 2px;
+    border-top: 1px solid var(--border);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    width: 100%;
-    padding: 6px 8px;
-    border-radius: 5px;
-    font-size: 12.5px;
-    color: var(--ink);
-    cursor: pointer;
-    user-select: none;
-    transition: background .08s ease;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-size: 11px;
+    color: var(--muted);
   }
-  .select-item:hover, .select-item.focused { background: var(--subtle); }
-  .select-item[aria-selected="true"] { font-weight: 500; }
-  .select-item .check-mark { width: 14px; height: 14px; color: var(--ink); opacity: 0; flex-shrink: 0; }
-  .select-item[aria-selected="true"] .check-mark { opacity: 1; }
+  .settings-footer strong { color: var(--ink-2); font-weight: 500; }
+  .settings-footer-dev { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .settings-link {
+    height: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ink-2);
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .settings-link:hover:not(:disabled) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
 
   /* Base UI Switch */
   .switch-row {
@@ -487,6 +655,19 @@
   .dialog-panel p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
   .dialog-panel strong { color: var(--ink); font-weight: 600; }
   .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+  .tag-list { display: flex; flex-direction: column; gap: 3px; max-height: 220px; overflow-y: auto; margin-top: 2px; }
+  .tag-opt {
+    justify-content: space-between;
+    width: 100%;
+    height: 30px;
+    padding: 0 10px;
+    font-family: Consolas, ui-monospace, monospace;
+    font-size: 11.5px;
+    font-weight: 500;
+    box-shadow: none;
+  }
+  .tag-custom { display: flex; gap: 6px; margin-top: 4px; }
+  .tag-custom .input { flex: 1; min-width: 0; }
   .dialog-actions #dialog-confirm { order: 2; }
   .dialog-actions button[value="cancel"], .dialog-actions #logs-close { order: 1; }
   .logs-panel { padding: 14px 16px 16px; }
@@ -583,9 +764,19 @@
           </svg>
         </div>
         <h2 id="title">Starting engine</h2>
-        <p id="detail">Connecting to Ubuntu…</p>
+        <p id="detail">Connecting to docklet-machine…</p>
+        <div id="overview-progress" class="progress-wrap" hidden>
+          <div class="progress-meta">
+            <span id="overview-progress-label"></span>
+            <span id="overview-progress-pct" class="pct"></span>
+          </div>
+          <div id="overview-progress-track" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+            <div id="overview-progress-bar" class="progress-fill"></div>
+          </div>
+        </div>
         <div class="home-actions">
           <button id="retry" disabled>Checking…</button>
+          <button id="overview-enable-wsl" class="primary" hidden>Enable WSL 2</button>
           <button id="overview-install-vm" class="primary" hidden>Install Docklet VM</button>
           <button id="open-resources" class="primary">Manage Docker</button>
         </div>
@@ -594,51 +785,83 @@
     </section>
 
     <section id="view-list" class="view" aria-label="Docker resources">
+      <div id="images-controls" class="list-controls" hidden>
+        <div class="seg-tabs" role="tablist" aria-label="Images source">
+          <button type="button" class="seg-tab active" role="tab" aria-selected="true" data-img-tab="local">Local</button>
+          <button type="button" class="seg-tab" role="tab" aria-selected="false" data-img-tab="hub">Hub</button>
+        </div>
+        <form id="hub-search-form" class="hub-search-bar" hidden>
+          <input id="hub-query" class="input" type="search" placeholder="Search Docker Hub or pull image:tag (e.g. nginx, postgres:16-alpine)…" aria-label="Search Docker Hub">
+          <button id="hub-search-btn" type="submit" class="primary">Search</button>
+          <button id="hub-pull-btn" type="button">Pull</button>
+        </form>
+        <div id="hub-pull-progress" class="progress-wrap hub-pull-box" hidden>
+          <div class="progress-meta">
+            <span class="hub-pull-title">
+              <span class="spinner" aria-hidden="true"></span>
+              <strong id="hub-pull-name"></strong>
+              <span id="hub-pull-stage" class="hub-pull-stage"></span>
+            </span>
+            <span id="hub-pull-pct" class="pct"></span>
+          </div>
+          <div id="hub-pull-track" class="progress-track indeterminate" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+            <div id="hub-pull-bar" class="progress-fill"></div>
+          </div>
+        </div>
+      </div>
       <div id="res-list" class="res-list"></div>
       <p id="res-message" class="feedback res-message" role="status"></p>
     </section>
 
     <section id="view-settings" class="view" aria-label="Settings">
       <div class="card">
-        <h2>WSL Distribution</h2>
-        <div class="row">
-          <div class="ui-select" id="distro" data-value="">
-            <button type="button" class="select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="WSL Distribution" disabled>
-              <span class="select-label">Checking…</span>
-              <svg width="13" height="13" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z"/></svg>
-            </button>
-            <div class="select-menu" role="listbox" hidden></div>
+        <div class="card-head">
+          <h2>Docklet VM</h2>
+          <span id="vm-status" class="pill">Checking…</span>
+        </div>
+        <p class="note">Managed WSL 2 image <code>docklet-machine</code> (Debian + Docker Engine), exposed via <code>docker</code> on your User <code>PATH</code> and <code>\\.\pipe\docker_engine</code>.</p>
+        <div id="vm-progress" class="progress-wrap" hidden>
+          <div class="progress-meta">
+            <span id="vm-progress-label"></span>
+            <span id="vm-progress-pct" class="pct"></span>
           </div>
-          <button id="save-distro" disabled>Apply</button>
+          <div id="vm-progress-track" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+            <div id="vm-progress-bar" class="progress-fill"></div>
+          </div>
         </div>
-        <div class="row" id="vm-install-row" hidden>
-          <button id="install-vm" class="primary">Install Docklet VM</button>
+        <p id="vm-message" class="feedback" role="status"></p>
+        <div class="card-footer" id="vm-install-row" hidden>
+          <button id="enable-wsl" class="primary" hidden>Enable WSL 2</button>
+          <button id="install-vm" class="primary" hidden>Install Docklet VM</button>
+          <button id="reset-vm" type="button" hidden>Reset VM</button>
         </div>
-        <p id="distro-message" class="feedback" role="status"></p>
-        <p class="note">Defaults to <code>Ubuntu</code>. After changing distros, reinstall the PowerShell bridge so terminals target the new distro.</p>
       </div>
 
       <div class="card">
         <div class="card-head">
-          <h2>PowerShell Bridge</h2>
-          <span id="bridge-status" class="pill">Checking…</span>
+          <h2>Docker Hub</h2>
+          <span id="hub-status" class="pill">Not signed in</span>
         </div>
-        <p id="bridge-profiles" class="note">Checking shell profiles…</p>
-        <div class="row">
-          <button id="install">Install PowerShell bridge</button>
-        </div>
-        <div class="row">
-          <div class="ui-select" id="shell" data-value="windows">
-            <button type="button" class="select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="Shell to test">
-              <span class="select-label">Windows PowerShell 5</span>
-              <svg width="13" height="13" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z"/></svg>
-            </button>
-            <div class="select-menu" role="listbox" hidden></div>
+        <form id="hub-form" class="hub-form">
+          <div class="field-grid">
+            <input id="hub-user" class="input" type="text" placeholder="Username or email" autocomplete="username" required>
+            <input id="hub-pass" class="input" type="password" placeholder="Password or Access Token (PAT)" autocomplete="current-password" required>
           </div>
-          <button id="test">Test</button>
+          <div class="row">
+            <button id="hub-login" type="submit" class="primary">Sign in</button>
+          </div>
+        </form>
+        <div id="hub-profile" class="hub-profile" hidden>
+          <div id="hub-avatar" class="hub-avatar" aria-hidden="true"></div>
+          <div class="hub-identity">
+            <span id="hub-name" class="hub-name"></span>
+            <span id="hub-email" class="hub-email"></span>
+          </div>
         </div>
-        <p id="bridge-message" class="feedback" role="status"></p>
-        <p class="note">Forwards PowerShell <code>docker</code> commands to the selected WSL distro. Existing profiles are backed up.</p>
+        <p id="hub-message" class="feedback" role="status"></p>
+        <div id="hub-footer" class="card-footer" hidden>
+          <button id="hub-logout" type="button">Sign out</button>
+        </div>
       </div>
 
       <div class="card">
@@ -651,6 +874,15 @@
         </label>
         <p id="startup-message" class="feedback" role="status"></p>
       </div>
+
+      <footer class="settings-footer" aria-label="About Docklet">
+        <span><strong>Docklet</strong> <span id="app-version">v0.2.0</span></span>
+        <span class="settings-footer-dev">
+          <span>Ari Haryanto (@ariblekk)</span>
+          <span aria-hidden="true">·</span>
+          <button type="button" id="repo-link" class="settings-link">GitHub</button>
+        </span>
+      </footer>
     </section>
   </div>
 </main>
@@ -664,6 +896,21 @@
       <button type="submit" value="cancel">Cancel</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="tag-dialog" class="dialog" aria-labelledby="tag-title">
+  <div class="dialog-panel">
+    <h3 id="tag-title">Select tag</h3>
+    <p id="tag-desc"></p>
+    <div id="tag-list" class="tag-list"></div>
+    <form id="tag-custom-form" class="tag-custom">
+      <input id="tag-custom-input" class="input" type="text" placeholder="Custom tag (e.g. latest, v1.0)…" aria-label="Custom tag">
+      <button type="submit" class="primary">Pull</button>
+    </form>
+    <div class="dialog-actions">
+      <button id="tag-cancel" type="button">Cancel</button>
+    </div>
+  </div>
 </dialog>
 
 <dialog id="logs-dialog" class="dialog wide" aria-labelledby="logs-title">
@@ -686,130 +933,7 @@
 const $ = id => document.getElementById(id);
 const invoke = (command, args) => window.__TAURI__.core.invoke(command, args);
 let polling = false;
-let activeDistro = 'Ubuntu';
-
-// Portal-positioned shadcn-style Select with viewport flip, clamping, and scroll tracking.
-const selects = new Map();
-let activeSelect = null;
-function createSelect(id, options, initialValue) {
-  const root = $(id);
-  const trigger = root.querySelector('.select-trigger');
-  const label = root.querySelector('.select-label');
-  const menu = root.querySelector('.select-menu');
-  document.body.appendChild(menu);
-  let items = [];
-  let focusIndex = -1;
-
-  const position = () => {
-    const rect = trigger.getBoundingClientRect();
-    const container = $('view-settings').getBoundingClientRect();
-    if (rect.bottom < container.top || rect.top > container.bottom) { close(); return; }
-    const pad = 8, gap = 5;
-    const spaceBelow = window.innerHeight - rect.bottom - gap - pad;
-    const spaceAbove = rect.top - gap - pad;
-    const width = Math.min(rect.width, window.innerWidth - pad * 2);
-    menu.style.width = `${width}px`;
-    menu.style.left = `${Math.max(pad, Math.min(rect.left, window.innerWidth - width - pad))}px`;
-    menu.style.maxHeight = '200px';
-    const flip = spaceBelow < menu.offsetHeight && spaceAbove > spaceBelow;
-    menu.style.maxHeight = `${Math.max(72, Math.min(200, flip ? spaceAbove : spaceBelow))}px`;
-    const menuH = menu.offsetHeight;
-    const top = flip ? rect.top - menuH - gap : rect.bottom + gap;
-    menu.style.top = `${Math.max(pad, Math.min(top, window.innerHeight - menuH - pad))}px`;
-    menu.style.transformOrigin = flip ? 'bottom center' : 'top center';
-  };
-
-  const close = () => {
-    if (menu.hidden) return;
-    menu.hidden = true;
-    trigger.setAttribute('aria-expanded', 'false');
-    focusIndex = -1;
-    menu.querySelectorAll('.focused').forEach(el => el.classList.remove('focused'));
-    if (activeSelect === api) activeSelect = null;
-  };
-
-  const setValue = value => {
-    const match = items.find(o => o.value.toLowerCase() === String(value).toLowerCase()) || items[0];
-    if (!match) return;
-    root.dataset.value = match.value;
-    label.textContent = match.label;
-    menu.querySelectorAll('.select-item').forEach(el => {
-      el.setAttribute('aria-selected', String(el.dataset.value === match.value));
-    });
-  };
-
-  const setOptions = (nextOptions, selected) => {
-    items = nextOptions;
-    menu.innerHTML = '';
-    for (const opt of items) {
-      const el = document.createElement('div');
-      el.className = 'select-item';
-      el.role = 'option';
-      el.dataset.value = opt.value;
-      el.setAttribute('aria-selected', 'false');
-      el.innerHTML = `<span></span><svg class="check-mark" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></svg>`;
-      el.firstChild.textContent = opt.label;
-      el.onclick = () => { setValue(opt.value); close(); trigger.focus(); };
-      menu.appendChild(el);
-    }
-    setValue(selected ?? root.dataset.value);
-  };
-
-  const open = () => {
-    if (trigger.disabled || !items.length) return;
-    selects.forEach(s => s.close());
-    menu.hidden = false;
-    position();
-    trigger.setAttribute('aria-expanded', 'true');
-    activeSelect = api;
-    focusIndex = Math.max(0, items.findIndex(o => o.value === root.dataset.value));
-    highlight(focusIndex);
-  };
-
-  const highlight = idx => {
-    const els = [...menu.querySelectorAll('.select-item')];
-    els.forEach((el, i) => el.classList.toggle('focused', i === idx));
-    if (els[idx]) els[idx].scrollIntoView({block: 'nearest'});
-  };
-
-  menu.onclick = e => e.stopPropagation();
-  trigger.onclick = e => {
-    e.stopPropagation();
-    menu.hidden ? open() : close();
-  };
-  trigger.onkeydown = e => {
-    if (e.key === 'Escape') { close(); return; }
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (menu.hidden) { open(); return; }
-      focusIndex = (focusIndex + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-      highlight(focusIndex);
-    } else if ((e.key === 'Enter' || e.key === ' ') && !menu.hidden) {
-      e.preventDefault();
-      if (items[focusIndex]) { setValue(items[focusIndex].value); close(); }
-    }
-  };
-
-  const api = {
-    get value() { return root.dataset.value; },
-    set disabled(v) { trigger.disabled = v; if (v) close(); },
-    setOptions,
-    position,
-    close,
-    open,
-  };
-  selects.set(id, api);
-  if (options) setOptions(options, initialValue);
-  return api;
-}
-document.addEventListener('click', () => selects.forEach(s => s.close()));
-window.addEventListener('resize', () => activeSelect?.position());
-$('view-settings').addEventListener('scroll', () => activeSelect?.position(), {passive: true});
-const distroSelect = createSelect('distro', [], '');
-const shellSelect = createSelect('shell', [
-  {value: 'windows', label: 'Windows PowerShell 5'},
-  {value: 'pwsh', label: 'PowerShell 7'},
-], 'windows');
+const DISTRO = 'docklet-machine';
 
 /* ---------- Navigation ---------- */
 const PAGES = {
@@ -821,14 +945,24 @@ const PAGES = {
   disk: {title: 'Disk usage', tab: 'disk'},
   settings: {title: 'Settings'},
 };
-const app = {view: 'overview', tab: 'containers', loading: false, busy: false};
+const app = {view: 'overview', tab: 'containers', imageTab: 'local', loading: false, busy: false};
+const hubState = {
+  query: '',
+  rows: [],
+  searched: false,
+  loading: false,
+  myRepos: [],
+  myReposUser: null,
+  myReposLoaded: false,
+  myReposLoading: false,
+  pulling: new Map(),
+};
 const cache = {};
 for (const key of ['containers', 'images', 'volumes', 'networks', 'disk']) cache[key] = {key: '', rows: []};
 const PRUNE_LABEL = {containers: 'Prune stopped', images: 'Prune dangling', volumes: 'Prune unused', networks: 'Prune unused', disk: 'Prune build cache'};
 
 function showView(name) {
   if (!PAGES[name]) name = 'overview';
-  selects.forEach(s => s.close());
   app.view = name;
   const page = PAGES[name];
   const isList = !!page.tab;
@@ -842,20 +976,58 @@ function showView(name) {
   document.querySelectorAll('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.view === name));
   $('page-title').textContent = page.title;
   updateToolbar();
-  if (name === 'settings') integrations();
-  if (isList) loadTab({force: true});
+  if (name === 'settings') {
+    integrations();
+    loadHubStatus();
+  }
+  if (isList) {
+    if (name === 'images' && app.imageTab === 'hub') {
+      if (!hubState.searched && !hubState.myReposLoaded) loadHubMyRepos();
+      else renderHubResults();
+    } else {
+      loadTab({force: true});
+    }
+  }
+}
+
+function isHubImagesView() {
+  return app.view === 'images' && app.imageTab === 'hub';
 }
 
 function updateToolbar() {
   const tab = app.tab;
   const isList = !!PAGES[app.view]?.tab;
+  const isImages = app.view === 'images';
+  const hubMode = isHubImagesView();
+  $('images-controls').hidden = !isImages;
+  $('hub-search-form').hidden = !hubMode;
+  renderHubPullBanner();
+  document.querySelectorAll('.seg-tab').forEach(btn => {
+    const active = btn.dataset.imgTab === app.imageTab;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
   $('show-all-wrap').hidden = !(isList && tab === 'containers');
-  $('filter').hidden = !(isList && tab !== 'disk');
+  $('filter').hidden = !(isList && tab !== 'disk' && !hubMode);
   $('filter').placeholder = `Filter ${PAGES[app.view]?.title.toLowerCase() ?? ''}…`;
   $('refresh').hidden = !isList;
-  $('prune').hidden = !(isList && PRUNE_LABEL[tab]);
+  $('prune').hidden = !(isList && PRUNE_LABEL[tab] && !hubMode);
   if (PRUNE_LABEL[tab]) $('prune').textContent = PRUNE_LABEL[tab];
 }
+
+function setImageTab(nextTab) {
+  if (app.imageTab === nextTab) return;
+  app.imageTab = nextTab;
+  setMessage('');
+  updateToolbar();
+  if (nextTab === 'hub') {
+    if (!hubState.searched && !hubState.myReposLoaded) loadHubMyRepos();
+    else renderHubResults();
+  } else {
+    loadTab({force: true});
+  }
+}
+document.querySelectorAll('.seg-tab').forEach(btn => btn.onclick = () => setImageTab(btn.dataset.imgTab));
 
 document.querySelectorAll('.nav-item').forEach(btn => btn.onclick = () => showView(btn.dataset.view));
 $('open-resources').onclick = () => showView('containers');
@@ -873,9 +1045,12 @@ const ICONS = {
   play: '<path d="M234.49,111.07,90.41,22.94A20,20,0,0,0,60,39.87V216.13a20,20,0,0,0,30.41,16.93l144.08-88.13a19.82,19.82,0,0,0,0-33.86ZM84,208.85V47.15L216.16,128Z"/>',
   stop: '<path d="M200,36H56A20,20,0,0,0,36,56V200a20,20,0,0,0,20,20H200a20,20,0,0,0,20-20V56A20,20,0,0,0,200,36Zm-4,160H60V60H196Z"/>',
   restart: '<path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"/>',
-  logs: '<path d="M72.5,150.63,100.79,128,72.5,105.37a12,12,0,1,1,15-18.74l40,32a12,12,0,0,1,0,18.74l-40,32a12,12,0,0,1-15-18.74ZM144,172h32a12,12,0,0,0,0-24H144a12,12,0,0,0,0,24ZM236,56V200a20,20,0,0,1-20,20H40a20,20,0,0,1-20-20V56A20,20,0,0,1,40,36H216A20,20,0,0,1,236,56Zm-24,4H44V196H212Z"/>',
+  shell: '<path d="M72.5,150.63,100.79,128,72.5,105.37a12,12,0,1,1,15-18.74l40,32a12,12,0,0,1,0,18.74l-40,32a12,12,0,0,1-15-18.74ZM144,172h32a12,12,0,0,0,0-24H144a12,12,0,0,0,0,24ZM236,56V200a20,20,0,0,1-20,20H40a20,20,0,0,1-20-20V56A20,20,0,0,1,40,36H216A20,20,0,0,1,236,56Zm-24,4H44V196H212Z"/>',
+  logs: '<path d="M216.49,79.52l-56-56A12,12,0,0,0,152,20H56A20,20,0,0,0,36,40V216a20,20,0,0,0,20,20H200a20,20,0,0,0,20-20V88A12,12,0,0,0,216.49,79.52ZM160,57l23,23H160ZM60,212V44h76V92a12,12,0,0,0,12,12h48V212Zm116-76a12,12,0,0,1-12,12H92a12,12,0,0,1,0-24h72A12,12,0,0,1,176,136Zm0,40a12,12,0,0,1-12,12H92a12,12,0,0,1,0-24h72A12,12,0,0,1,176,176Z"/>',
   trash: '<path d="M216,48H180V36A28,28,0,0,0,152,8H104A28,28,0,0,0,76,36V48H40a12,12,0,0,0,0,24h4V208a20,20,0,0,0,20,20H192a20,20,0,0,0,20-20V72h4a12,12,0,0,0,0-24ZM100,36a4,4,0,0,1,4-4h48a4,4,0,0,1,4,4V48H100Zm88,168H68V72H188ZM116,104v64a12,12,0,0,1-24,0V104a12,12,0,0,1,24,0Zm48,0v64a12,12,0,0,1-24,0V104a12,12,0,0,1,24,0Z"/>',
   box: '<path d="M225.6,62.64l-88-48.17a19.91,19.91,0,0,0-19.2,0l-88,48.17A20,20,0,0,0,20,80.19v95.62a20,20,0,0,0,10.4,17.55l88,48.17a19.89,19.89,0,0,0,19.2,0l88-48.17A20,20,0,0,0,236,175.81V80.19A20,20,0,0,0,225.6,62.64ZM128,36.57,200,76,178.57,87.73l-72-39.42Zm0,78.83L56,76,81.56,62l72,39.41ZM44,96.79l72,39.4v76.67L44,173.44Zm96,116.07V136.19l24-13.13V152a12,12,0,0,0,24,0V109.92l24-13.13v76.65Z"/>',
+  arrowUpRight: '<path d="M204,64V168a12,12,0,0,1-24,0V93L72.49,200.49a12,12,0,0,1-17-17L163,76H88a12,12,0,0,1,0-24H192A12,12,0,0,1,204,64Z"/>',
+  download: '<path d="M228,144v64a12,12,0,0,1-12,12H40a12,12,0,0,1-12-12V144a12,12,0,0,1,24,0v52H204V144a12,12,0,0,1,24,0Zm-108.49,8.49a12,12,0,0,0,17,0l40-40a12,12,0,0,0-17-17L140,115V32a12,12,0,0,0-24,0v83L96.49,95.51a12,12,0,0,0-17,17Z"/>',
 };
 function icon(name, size = 14) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -919,6 +1094,7 @@ function matches(row, filter) {
 
 async function loadTab(opts = {}) {
   if (app.view !== 'containers' && !PAGES[app.view]?.tab) return;
+  if (isHubImagesView()) return;
   if (app.loading) return;
   const tab = app.tab;
   if (document.body.dataset.phase !== 'ready' && !opts.force) {
@@ -989,29 +1165,78 @@ function actionButton(iconName, title, onClick, destructive = false) {
   button.type = 'button';
   button.title = title;
   button.setAttribute('aria-label', title);
-  button.append(icon(iconName, 14));
+  button.append(icon(iconName, 13));
   button.onclick = onClick;
   return button;
+}
+
+function itemTitle(text, dotState) {
+  const title = el('div', 'item-title');
+  if (dotState !== undefined) {
+    const dot = el('span', 'dot');
+    dot.dataset.state = dotState || '';
+    title.append(dot);
+  }
+  const name = el('span', 'name', text);
+  name.title = text;
+  title.append(name);
+  return title;
+}
+
+function itemSub(text, mono = false) {
+  const sub = el('div', mono ? 'item-sub mono' : 'item-sub', text);
+  sub.title = text;
+  return sub;
+}
+
+function parsePublishedPorts(portsText) {
+  if (!portsText) return [];
+  const seen = new Set();
+  const out = [];
+  const re = /(?:[\d.]+|\[::\]):(\d+)->(\d+)\/tcp/g;
+  for (const m of portsText.matchAll(re)) {
+    const hostPort = Number(m[1]);
+    const containerPort = Number(m[2]);
+    if (!hostPort || hostPort > 65535 || seen.has(hostPort)) continue;
+    seen.add(hostPort);
+    out.push({port: hostPort, https: containerPort === 443 || containerPort === 8443});
+  }
+  return out;
 }
 
 function containerRow(c) {
   const item = el('div', 'item');
   const main = el('div', 'item-main');
-  const title = el('div', 'item-title');
-  const dot = el('span', 'dot');
-  dot.dataset.state = c.state || '';
-  title.append(dot, el('span', 'name', c.name));
-  const meta = [c.state, c.ports].filter(Boolean).join(' · ');
-  main.append(title, el('div', 'item-sub', c.image));
-  if (meta) main.append(el('div', 'item-sub', meta));
-
   const running = c.state === 'running';
+  const ports = running ? parsePublishedPorts(c.ports) : [];
+  const title = itemTitle(c.name, c.state);
+  if (ports.length) {
+    const chips = el('span', 'port-chips');
+    for (const p of ports.slice(0, 4)) {
+      const btn = el('button', 'port-chip');
+      btn.type = 'button';
+      btn.title = `Open ${p.https ? 'https' : 'http'}://localhost:${p.port}`;
+      btn.append(document.createTextNode(`:${p.port}`), icon('arrowUpRight', 10));
+      btn.onclick = () => invoke('open_port', {port: p.port, https: p.https}).catch(e => setMessage(String(e)));
+      chips.append(btn);
+    }
+    title.append(chips);
+  }
+  const meta = [c.image, c.state, !ports.length && c.ports].filter(Boolean).join(' · ');
+  main.append(title);
+  if (meta) main.append(itemSub(meta));
+
   const actions = el('div', 'item-actions');
   actions.append(
     running
       ? actionButton('stop', 'Stop', () => containerAction(c, 'stop'))
       : actionButton('play', 'Start', () => containerAction(c, 'start')),
     actionButton('restart', 'Restart', () => containerAction(c, 'restart')),
+  );
+  if (running) {
+    actions.append(actionButton('shell', 'Shell', () => openShell(c)));
+  }
+  actions.append(
     actionButton('logs', 'Logs', () => openLogs(c)),
     actionButton('trash', 'Remove', () => removeContainer(c), true),
   );
@@ -1024,8 +1249,8 @@ function imageRow(img) {
   const main = el('div', 'item-main');
   const dangling = !img.repository || img.repository === '<none>';
   const name = dangling ? 'dangling image' : `${img.repository}${img.tag && img.tag !== '<none>' ? ':' + img.tag : ''}`;
-  main.append(el('div', 'item-title', name), el('div', 'item-sub', img.size || '—'));
-  main.append(el('div', 'item-sub mono', img.id.replace('sha256:', '').slice(0, 12)));
+  const shortId = img.id.replace('sha256:', '').slice(0, 12);
+  main.append(itemTitle(name), itemSub([img.size || '—', shortId].filter(Boolean).join(' · '), true));
   const actions = el('div', 'item-actions');
   actions.append(actionButton('trash', 'Remove image', () => removeImage(img), true));
   item.append(main, actions);
@@ -1035,8 +1260,9 @@ function imageRow(img) {
 function volumeRow(vol) {
   const item = el('div', 'item');
   const main = el('div', 'item-main');
-  main.append(el('div', 'item-title', vol.name), el('div', 'item-sub', [vol.driver, vol.scope].filter(Boolean).join(' · ')));
-  if (vol.mountpoint) main.append(el('div', 'item-sub mono', vol.mountpoint));
+  const meta = [vol.driver, vol.scope, vol.mountpoint].filter(Boolean).join(' · ');
+  main.append(itemTitle(vol.name));
+  if (meta) main.append(itemSub(meta));
   const actions = el('div', 'item-actions');
   actions.append(actionButton('trash', 'Remove volume', () => removeVolume(vol), true));
   item.append(main, actions);
@@ -1046,13 +1272,18 @@ function volumeRow(vol) {
 function networkRow(net) {
   const item = el('div', 'item');
   const main = el('div', 'item-main');
-  main.append(el('div', 'item-title', net.name), el('div', 'item-sub', [net.driver, net.scope].filter(Boolean).join(' · ')));
-  main.append(el('div', 'item-sub mono', net.id.slice(0, 12)));
+  const meta = [net.driver, net.scope, net.id.slice(0, 12)].filter(Boolean).join(' · ');
+  main.append(itemTitle(net.name));
+  if (meta) main.append(itemSub(meta));
   const actions = el('div', 'item-actions');
   const builtIn = ['bridge', 'host', 'none'].includes(net.name);
-  const remove = actionButton('trash', builtIn ? 'Built-in network' : 'Remove network', () => removeNetwork(net), true);
-  remove.disabled = builtIn;
-  actions.append(remove);
+  if (builtIn) {
+    const badge = el('span', 'pill', 'Built-in');
+    badge.title = 'Pre-defined Docker network (cannot be removed)';
+    actions.append(badge);
+  } else {
+    actions.append(actionButton('trash', 'Remove network', () => removeNetwork(net), true));
+  }
   item.append(main, actions);
   return item;
 }
@@ -1060,9 +1291,9 @@ function networkRow(net) {
 function diskRow(row) {
   const item = el('div', 'item');
   const main = el('div', 'item-main');
-  main.append(el('div', 'item-title', row.kind || 'Unknown'));
+  main.append(itemTitle(row.kind || 'Unknown'));
   const meta = [row.total_count && `${row.total_count} total`, row.active && `${row.active} active`].filter(Boolean).join(' · ');
-  if (meta) main.append(el('div', 'item-sub', meta));
+  if (meta) main.append(itemSub(meta));
   const figure = el('div', 'item-figure');
   figure.append(el('strong', null, row.size || '—'));
   if (row.reclaimable) figure.append(el('span', null, `${row.reclaimable} reclaimable`));
@@ -1147,7 +1378,337 @@ $('prune').onclick = async () => {
   if (ok) runAction(() => invoke('docker_prune', {kind: tab}));
 };
 
-$('refresh').onclick = () => loadTab({force: true});
+function formatCount(raw) {
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k`;
+  return String(n);
+}
+
+function hubRow(row) {
+  const item = el('div', 'item');
+  const main = el('div', 'item-main');
+  const title = itemTitle(row.name);
+  if (row.official === 'true' || row.official === '[OK]') {
+    const badge = el('span', 'pill', 'Official');
+    badge.dataset.state = 'ok';
+    title.append(badge);
+  }
+  if (row.private) {
+    const badge = el('span', 'pill', 'Private');
+    badge.dataset.state = 'warn';
+    title.append(badge);
+  }
+  const stars = formatCount(row.stars);
+  if (stars) title.append(el('span', 'hub-stars', `★ ${stars}`));
+  const pulls = formatCount(row.pulls);
+  const subParts = [row.description, pulls && `${pulls} pulls`].filter(Boolean);
+  main.append(title, itemSub(subParts.join(' · ') || 'No description'));
+
+  const actions = el('div', 'item-actions');
+  const btn = el('button', 'pull-btn');
+  btn.type = 'button';
+  btn.dataset.pullRepo = row.name;
+  const active = hubState.pulling.get(row.name);
+  btn.disabled = !!active || document.body.dataset.phase !== 'ready';
+  if (active) {
+    const label = active.mode === 'tags'
+      ? 'Loading…'
+      : (typeof active.percent === 'number' ? `${active.percent}%` : 'Pulling…');
+    btn.append(el('span', 'spinner'), el('span', 'pull-btn-label', label));
+  } else {
+    btn.append(icon('download', 12), el('span', 'pull-btn-label', 'Pull'));
+  }
+  btn.onclick = () => pickTagAndPull(row.name);
+  actions.append(btn);
+  item.append(main, actions);
+  return item;
+}
+
+function renderHubPullBanner() {
+  const wrap = $('hub-pull-progress');
+  const activePulls = [...hubState.pulling.values()].filter(p => p.mode === 'pull');
+  if (!isHubImagesView() || !activePulls.length) {
+    wrap.hidden = true;
+    return;
+  }
+  const current = activePulls[activePulls.length - 1];
+  const extra = activePulls.length > 1 ? ` (+${activePulls.length - 1})` : '';
+  wrap.hidden = false;
+  $('hub-pull-name').textContent = `${current.target}${extra}`;
+  $('hub-pull-stage').textContent = current.stage || 'Pulling…';
+  const track = $('hub-pull-track');
+  const bar = $('hub-pull-bar');
+  const pct = $('hub-pull-pct');
+  if (typeof current.percent === 'number') {
+    const clamped = Math.max(0, Math.min(100, current.percent));
+    track.classList.remove('indeterminate');
+    track.setAttribute('aria-valuenow', String(clamped));
+    bar.style.width = `${clamped}%`;
+    pct.textContent = `${clamped}%`;
+  } else {
+    track.classList.add('indeterminate');
+    track.removeAttribute('aria-valuenow');
+    bar.style.width = '';
+    pct.textContent = '';
+  }
+}
+
+async function loadHubMyRepos(opts = {}) {
+  if (hubState.myReposLoading) return;
+  if (document.body.dataset.phase !== 'ready') {
+    hubState.myRepos = [];
+    hubState.myReposUser = null;
+    hubState.myReposLoaded = false;
+    renderHubResults();
+    return;
+  }
+  hubState.myReposLoading = true;
+  if (!opts.silent) setMessage('');
+  renderHubResults();
+  try {
+    const data = await invoke('docker_hub_my_repos');
+    hubState.myReposUser = data.username || null;
+    hubState.myRepos = data.repos || [];
+    hubState.myReposLoaded = true;
+  } catch (error) {
+    hubState.myRepos = [];
+    hubState.myReposLoaded = true;
+    if (!opts.silent) setMessage(String(error));
+  } finally {
+    hubState.myReposLoading = false;
+    renderHubResults();
+  }
+}
+
+function renderHubResults() {
+  if (!isHubImagesView()) return;
+  const list = $('res-list');
+  const ready = document.body.dataset.phase === 'ready';
+  $('hub-search-btn').disabled = hubState.loading || !ready;
+  $('hub-pull-btn').disabled = hubState.loading || !ready;
+  list.replaceChildren();
+  if (!ready) {
+    list.append(emptyState('Docker is not ready', 'Start the engine from the Overview page to browse Docker Hub.'));
+    return;
+  }
+  if (hubState.loading) {
+    list.append(emptyState('Searching Docker Hub…', `Looking up “${hubState.query}”.`));
+    return;
+  }
+  if (hubState.searched) {
+    if (!hubState.rows.length) {
+      list.append(emptyState('No results on Docker Hub', `No repositories matched “${hubState.query}”.`));
+      return;
+    }
+    const group = el('div', 'list-group');
+    for (const row of hubState.rows) group.append(hubRow(row));
+    list.append(group);
+    return;
+  }
+  if (hubState.myReposLoading) {
+    list.append(emptyState('Loading Docker Hub repositories…', 'Fetching your account repositories.'));
+    return;
+  }
+  if (hubState.myRepos.length) {
+    if (hubState.myReposUser) {
+      list.append(el('div', 'hub-section-label', `Repositories · ${hubState.myReposUser}`));
+    }
+    const group = el('div', 'list-group');
+    for (const row of hubState.myRepos) group.append(hubRow(row));
+    list.append(group);
+    return;
+  }
+  const signedLabel = hubState.myReposUser || hubProfile?.username || hubProfile?.login;
+  const wrap = signedLabel
+    ? emptyState(`No repositories in ${signedLabel}`, 'Push an image or search public repositories on Docker Hub.')
+    : emptyState('Search Docker Hub', 'Sign in from Settings to view your repositories, or search public images below.');
+  const chips = el('div', 'quick-chips');
+  for (const term of ['nginx', 'postgres', 'redis', 'alpine', 'node', 'python']) {
+    const chip = el('button', 'quick-chip', term);
+    chip.type = 'button';
+    chip.onclick = () => {
+      $('hub-query').value = term;
+      searchHub(term);
+    };
+    chips.append(chip);
+  }
+  wrap.append(chips);
+  list.append(wrap);
+}
+
+async function searchHub(rawQuery) {
+  const query = (rawQuery ?? $('hub-query').value).trim();
+  if (!query) {
+    hubState.query = '';
+    hubState.rows = [];
+    hubState.searched = false;
+    setMessage('');
+    if (!hubState.myReposLoaded) loadHubMyRepos();
+    else renderHubResults();
+    return;
+  }
+  if (document.body.dataset.phase !== 'ready') {
+    setMessage('Docker is not ready.');
+    return;
+  }
+  hubState.query = query;
+  hubState.loading = true;
+  hubState.searched = true;
+  setMessage('');
+  renderHubResults();
+  try {
+    const rows = await invoke('docker_search_hub', {query});
+    hubState.rows = rows;
+  } catch (error) {
+    hubState.rows = [];
+    setMessage(String(error));
+  } finally {
+    hubState.loading = false;
+    renderHubResults();
+  }
+}
+
+const tagDialog = $('tag-dialog');
+let tagDialogRepo = '';
+tagDialog.addEventListener('click', e => { if (e.target === tagDialog) tagDialog.close(); });
+$('tag-cancel').onclick = () => tagDialog.close();
+$('tag-custom-form').onsubmit = e => {
+  e.preventDefault();
+  const tag = $('tag-custom-input').value.trim();
+  if (!tag || !tagDialogRepo) return;
+  const repo = tagDialogRepo;
+  tagDialog.close();
+  pullHubImage(`${repo}:${tag}`, repo);
+};
+
+function openTagDialog(repo, tags, note) {
+  tagDialogRepo = repo;
+  $('tag-title').textContent = repo;
+  $('tag-desc').textContent = note || 'Choose a tag to pull:';
+  $('tag-custom-input').value = tags.length ? '' : 'latest';
+  const list = $('tag-list');
+  list.replaceChildren();
+  for (const tag of tags) {
+    const opt = el('button', 'tag-opt', tag);
+    opt.type = 'button';
+    opt.onclick = () => {
+      tagDialog.close();
+      pullHubImage(`${repo}:${tag}`, repo);
+    };
+    list.append(opt);
+  }
+  tagDialog.showModal();
+}
+
+async function pickTagAndPull(repo) {
+  if (document.body.dataset.phase !== 'ready') {
+    setMessage('Docker is not ready.');
+    return;
+  }
+  if (hubState.pulling.has(repo)) return;
+  hubState.pulling.set(repo, {target: repo, stage: 'Fetching tags…', percent: null, mode: 'tags'});
+  setMessage('');
+  renderHubResults();
+  let tags = null;
+  try {
+    tags = await invoke('docker_hub_tags', {repo});
+  } catch {
+    tags = null;
+  } finally {
+    hubState.pulling.delete(repo);
+    renderHubResults();
+  }
+  if (Array.isArray(tags)) {
+    if (tags.length === 0) {
+      setMessage(`No tags published yet in ${repo}.`);
+      return;
+    }
+    if (tags.length === 1) {
+      pullHubImage(`${repo}:${tags[0]}`, repo);
+      return;
+    }
+    setMessage('');
+    openTagDialog(repo, tags);
+  } else {
+    setMessage('');
+    openTagDialog(repo, [], 'Could not list tags. Enter a tag to pull:');
+  }
+}
+
+async function pullHubImage(image, baseRepo) {
+  const target = (image || '').trim();
+  if (!target) return;
+  if (document.body.dataset.phase !== 'ready') {
+    setMessage('Docker is not ready.');
+    return;
+  }
+  const key = baseRepo || target.split(':')[0];
+  if (hubState.pulling.has(key)) return;
+  const entry = {target, stage: 'Connecting to registry…', percent: null, mode: 'pull'};
+  hubState.pulling.set(key, entry);
+  setMessage('');
+  renderHubPullBanner();
+  renderHubResults();
+  const onProgress = new window.__TAURI__.core.Channel();
+  onProgress.onmessage = msg => {
+    if (!msg) return;
+    entry.stage = msg.stage || entry.stage;
+    entry.percent = typeof msg.percent === 'number' ? msg.percent : entry.percent;
+    renderHubPullBanner();
+    const labelEl = document.querySelector(`.pull-btn[data-pull-repo="${CSS.escape(key)}"] .pull-btn-label`);
+    if (labelEl && typeof entry.percent === 'number') {
+      labelEl.textContent = `${entry.percent}%`;
+    }
+  };
+  try {
+    const summary = await invoke('docker_pull_image', {image: target, onProgress});
+    cache.images.key = '';
+    setMessage(summary || `Pulled ${target}.`);
+  } catch (error) {
+    setMessage(String(error));
+  } finally {
+    hubState.pulling.delete(key);
+    renderHubPullBanner();
+    renderHubResults();
+  }
+}
+
+$('hub-search-form').onsubmit = e => {
+  e.preventDefault();
+  const q = $('hub-query').value.trim();
+  if (q.includes(':')) pullHubImage(q);
+  else searchHub(q);
+};
+$('hub-query').oninput = () => {
+  if (!$('hub-query').value.trim() && hubState.searched) {
+    hubState.query = '';
+    hubState.rows = [];
+    hubState.searched = false;
+    setMessage('');
+    renderHubResults();
+  }
+};
+$('hub-pull-btn').onclick = () => {
+  const q = $('hub-query').value.trim();
+  if (!q) {
+    setMessage('Enter an image name (e.g. nginx or postgres:16-alpine) to pull.');
+    $('hub-query').focus();
+    return;
+  }
+  if (q.includes(':') || q.includes('@')) pullHubImage(q);
+  else pickTagAndPull(q);
+};
+
+$('refresh').onclick = () => {
+  if (isHubImagesView()) {
+    if (hubState.searched) searchHub(hubState.query);
+    else loadHubMyRepos();
+  } else {
+    loadTab({force: true});
+  }
+};
 $('filter').oninput = () => renderRows();
 $('show-all').onchange = () => loadTab({force: true});
 
@@ -1167,6 +1728,10 @@ async function refreshLogs() {
     $('logs-refresh').disabled = false;
   }
 }
+function openShell(c) {
+  invoke('docker_open_shell', {id: c.id, name: c.name}).catch(e => setMessage(String(e)));
+}
+
 function openLogs(c) {
   logsTarget = c;
   $('logs-title').textContent = `Logs · ${c.name}`;
@@ -1184,7 +1749,6 @@ confirmDialog.addEventListener('click', e => {
   if (e.target === confirmDialog) confirmDialog.close('cancel');
 });
 function confirmAction({title, message, confirmLabel = 'Confirm', danger = false}) {
-  selects.forEach(s => s.close());
   $('dialog-title').textContent = title;
   $('dialog-desc').textContent = message;
   const confirm = $('dialog-confirm');
@@ -1199,55 +1763,134 @@ function confirmAction({title, message, confirmLabel = 'Confirm', danger = false
 
 /* ---------- Engine status ---------- */
 let previousPhase = 'starting';
+let wslReady = true;
 let hasManagedVm = true;
+let setupBusy = false;
+let pollTimer = null;
+
+function progressPill(progress) {
+  if (!progress) return null;
+  const label = (progress.label || '').toLowerCase();
+  if (label.includes('download')) {
+    return typeof progress.percent === 'number' ? `Downloading ${progress.percent}%` : 'Downloading…';
+  }
+  if (label.includes('import')) return 'Importing…';
+  if (label.includes('reset')) return 'Resetting…';
+  if (label.includes('wsl')) return 'Enabling WSL…';
+  if (label.includes('setting up')) return 'Setting up…';
+  return 'Starting…';
+}
+
+function renderProgress(prefix, progress) {
+  const wrap = $(`${prefix}-progress`);
+  if (!progress) {
+    wrap.hidden = true;
+    return;
+  }
+  wrap.hidden = false;
+  $(`${prefix}-progress-label`).textContent = progress.label || '';
+  const track = $(`${prefix}-progress-track`);
+  const bar = $(`${prefix}-progress-bar`);
+  const pct = $(`${prefix}-progress-pct`);
+  if (typeof progress.percent === 'number') {
+    const clamped = Math.max(0, Math.min(100, Math.round(progress.percent)));
+    track.classList.remove('indeterminate');
+    track.setAttribute('aria-valuenow', String(clamped));
+    bar.style.width = `${clamped}%`;
+    pct.textContent = `${clamped}%`;
+  } else {
+    track.classList.add('indeterminate');
+    track.removeAttribute('aria-valuenow');
+    bar.style.width = '';
+    pct.textContent = '';
+  }
+}
+
 function syncVmButtons() {
-  const showOverview = document.body.dataset.phase === 'error' && !hasManagedVm;
-  $('overview-install-vm').hidden = !showOverview;
-  $('open-resources').classList.toggle('primary', !showOverview);
-  $('vm-install-row').hidden = hasManagedVm;
+  const isErr = document.body.dataset.phase === 'error';
+  const needWsl = !wslReady;
+  const needVm = wslReady && !hasManagedVm;
+  const canReset = wslReady && hasManagedVm;
+  $('overview-enable-wsl').hidden = !(isErr && needWsl);
+  $('overview-install-vm').hidden = !(isErr && needVm);
+  $('open-resources').classList.toggle('primary', !(isErr && (needWsl || needVm)));
+  $('enable-wsl').hidden = !needWsl;
+  $('install-vm').hidden = !needVm;
+  $('reset-vm').hidden = !canReset;
+  $('vm-install-row').hidden = !(needWsl || needVm || canReset);
+  $('enable-wsl').disabled = setupBusy;
+  $('overview-enable-wsl').disabled = setupBusy;
+  $('install-vm').disabled = setupBusy;
+  $('overview-install-vm').disabled = setupBusy;
+  $('reset-vm').disabled = setupBusy;
+}
+function scheduleUpdate(ms) {
+  if (pollTimer) clearTimeout(pollTimer);
+  pollTimer = setTimeout(update, ms);
 }
 async function update() {
   if (polling) return;
   polling = true;
+  let nextDelay = 1000;
   try {
     const snapshot = await invoke('status');
-    activeDistro = snapshot.distro || activeDistro;
     document.body.dataset.phase = snapshot.phase;
     const labels = {
-      starting: 'Starting…',
+      starting: progressPill(snapshot.progress) || 'Starting…',
       stopping: 'Stopping…',
       ready: 'Ready',
       error: 'Action needed',
     };
     $('engine-pill').textContent = labels[snapshot.phase] || 'Docklet';
     $('title').textContent = ({
-      starting: 'Starting engine',
-      stopping: `Stopping ${activeDistro}`,
+      starting: snapshot.progress?.label || 'Starting engine',
+      stopping: `Stopping ${DISTRO}`,
       ready: 'Docker ready',
       error: 'Action needed'
     })[snapshot.phase] || 'Docklet';
     $('detail').textContent = snapshot.detail;
+    renderProgress('overview', snapshot.progress);
+    renderProgress('vm', snapshot.progress);
+    setupBusy = Boolean(snapshot.progress);
+    if (snapshot.progress) {
+      nextDelay = 350;
+      if (snapshot.detail) $('vm-message').textContent = snapshot.detail;
+    }
     $('retry').disabled = ['starting', 'stopping'].includes(snapshot.phase);
-    $('retry').textContent = snapshot.phase === 'stopping' ? 'Stopping…' : snapshot.phase === 'starting' ? 'Checking…' : 'Recheck';
+    $('retry').textContent = snapshot.phase === 'stopping'
+      ? 'Stopping…'
+      : snapshot.phase === 'starting'
+        ? (snapshot.progress ? 'Working…' : 'Checking…')
+        : 'Recheck';
     const count = $('count-containers');
     count.textContent = snapshot.running || '';
     count.hidden = !snapshot.running;
-    if (snapshot.phase === 'ready' && previousPhase !== 'ready' && PAGES[app.view]?.tab) {
-      loadTab({force: true});
+    if (snapshot.phase === 'ready' && previousPhase !== 'ready') {
+      integrations();
+      loadHubStatus();
+      if (isHubImagesView()) loadHubMyRepos({silent: true});
+      else if (PAGES[app.view]?.tab) loadTab({force: true});
     }
     if (snapshot.phase === 'error' && previousPhase !== 'error') {
       integrations();
+      syncHubControls();
     }
     syncVmButtons();
     previousPhase = snapshot.phase;
   } catch (error) {
     document.body.dataset.phase = 'error';
+    renderProgress('overview', null);
+    renderProgress('vm', null);
+    setupBusy = false;
     $('engine-pill').textContent = 'Connection lost';
     $('title').textContent = 'Connection lost';
     $('detail').textContent = String(error);
     $('retry').disabled = false;
     $('retry').textContent = 'Retry';
-  } finally { polling = false; }
+  } finally {
+    polling = false;
+    scheduleUpdate(nextDelay);
+  }
 }
 
 $('retry').onclick = async () => {
@@ -1258,108 +1901,265 @@ $('retry').onclick = async () => {
 
 setInterval(() => {
   // docker system df is slow (build cache accounting); refresh it on demand only.
-  if (PAGES[app.view]?.tab && app.tab !== 'disk' && document.body.dataset.phase === 'ready' && !app.busy) {
+  if (PAGES[app.view]?.tab && app.tab !== 'disk' && !isHubImagesView() && document.body.dataset.phase === 'ready' && !app.busy) {
     loadTab({silent: true});
   }
 }, 5000);
 
 /* ---------- Settings ---------- */
+$('repo-link').onclick = () => invoke('open_project_repo').catch(() => {});
 async function integrations() {
   try {
     const state = await invoke('integration_status');
-    activeDistro = state.distro;
-    hasManagedVm = state.distros.some(name => name.toLowerCase() === 'docklet');
+    if (state.version) $('app-version').textContent = `v${state.version}`;
+    wslReady = state.wsl_ready;
+    hasManagedVm = state.vm_installed;
     syncVmButtons();
-    if (state.distros.length) {
-      distroSelect.setOptions(state.distros.map(name => ({value: name, label: name})), state.distro);
-      distroSelect.disabled = false;
-      $('save-distro').disabled = false;
+    const vmPill = $('vm-status');
+    if (!state.wsl_ready) {
+      vmPill.textContent = 'WSL 2 required';
+      vmPill.dataset.state = 'warn';
+    } else if (state.vm_installed) {
+      vmPill.textContent = 'Installed';
+      vmPill.dataset.state = 'ok';
     } else {
-      distroSelect.setOptions([{value: '', label: 'WSL / distro not found'}], '');
-      distroSelect.disabled = true;
-      $('save-distro').disabled = true;
+      vmPill.textContent = 'Not installed';
+      vmPill.dataset.state = '';
     }
-    if (state.wsl_error) $('distro-message').textContent = state.wsl_error;
-    else if ($('distro-message').textContent && !$('distro-message').textContent.startsWith('Active distro:')) $('distro-message').textContent = '';
+    const currentMsg = $('vm-message').textContent;
+    const keepActionMsg = currentMsg.startsWith('Installed ')
+      || currentMsg.startsWith('WSL 2 enabled.')
+      || currentMsg.startsWith('Docklet VM (');
+    if (state.wsl_error && !keepActionMsg) $('vm-message').textContent = state.wsl_error;
+    else if (!state.wsl_error && currentMsg && !currentMsg.startsWith('Installed ')) $('vm-message').textContent = '';
 
-    const pill = $('bridge-status');
-    const both = state.windows_bridge && state.pwsh_bridge;
-    const partial = state.windows_bridge || state.pwsh_bridge;
-    pill.textContent = both ? 'Installed' : partial ? 'Partial' : 'Not installed';
-    pill.dataset.state = both ? 'ok' : partial ? 'warn' : '';
-    $('install').classList.toggle('primary', !both);
-    $('bridge-profiles').textContent = `Target: ${state.distro} · PS 5: ${state.windows_bridge ? 'installed' : 'missing'} · PS 7: ${state.pwsh_bridge ? 'installed' : 'missing'}`;
     $('autostart').checked = state.autostart;
     $('autostart').disabled = false;
   } catch (error) {
-    $('bridge-status').textContent = 'Check failed';
+    $('vm-status').textContent = 'Check failed';
     $('startup-message').textContent = String(error);
   }
 }
 
-async function runInstallVm() {
+async function runEnableWsl() {
   const ok = await confirmAction({
-    title: 'Install Docklet VM',
-    message: 'Download the minimal Debian + Docker Engine image (~150 MB) and import it into WSL 2 as “docklet”?',
-    confirmLabel: 'Install',
+    title: 'Enable WSL 2',
+    message: 'Windows will ask for Administrator permission to run “wsl --install --no-distribution”. A Windows restart may be required afterward.',
+    confirmLabel: 'Enable WSL 2',
   });
   if (!ok) return;
-  $('install-vm').disabled = true;
-  $('overview-install-vm').disabled = true;
-  $('distro-message').textContent = 'Downloading and importing Docklet VM…';
+  setupBusy = true;
+  syncVmButtons();
+  const initial = {label: 'Enabling WSL 2', percent: null};
+  renderProgress('overview', initial);
+  renderProgress('vm', initial);
+  $('vm-message').textContent = 'Enabling WSL 2 (waiting for Administrator prompt)…';
+  scheduleUpdate(350);
   try {
-    const msg = await invoke('install_vm');
-    $('distro-message').textContent = msg;
+    const msg = await invoke('enable_wsl');
+    $('vm-message').textContent = msg;
     await integrations();
     await update();
   } catch (error) {
-    $('distro-message').textContent = String(error);
+    renderProgress('overview', null);
+    renderProgress('vm', null);
+    $('vm-message').textContent = String(error);
+    if (app.view === 'overview') $('detail').textContent = String(error);
   } finally {
-    $('install-vm').disabled = false;
-    $('overview-install-vm').disabled = false;
+    setupBusy = false;
+    syncVmButtons();
+  }
+}
+$('enable-wsl').onclick = runEnableWsl;
+$('overview-enable-wsl').onclick = runEnableWsl;
+
+async function runInstallVm() {
+  const ok = await confirmAction({
+    title: 'Install Docklet VM',
+    message: `Download the minimal Debian + Docker Engine image (~150 MB) and import it into WSL 2 as “${DISTRO}”?`,
+    confirmLabel: 'Install',
+  });
+  if (!ok) return;
+  setupBusy = true;
+  syncVmButtons();
+  const initial = {label: 'Downloading Docklet VM', percent: null};
+  renderProgress('overview', initial);
+  renderProgress('vm', initial);
+  $('vm-message').textContent = 'Connecting to GitHub Releases (~150 MB)…';
+  scheduleUpdate(350);
+  try {
+    const msg = await invoke('install_vm');
+    $('vm-message').textContent = msg;
+    await integrations();
+    await update();
+  } catch (error) {
+    renderProgress('overview', null);
+    renderProgress('vm', null);
+    $('vm-message').textContent = String(error);
+    if (app.view === 'overview') $('detail').textContent = String(error);
+  } finally {
+    setupBusy = false;
+    syncVmButtons();
   }
 }
 $('install-vm').onclick = runInstallVm;
 $('overview-install-vm').onclick = runInstallVm;
 
-$('save-distro').onclick = async () => {
-  const distro = distroSelect.value;
-  if (!distro) return;
-  $('save-distro').disabled = true;
-  distroSelect.disabled = true;
-  $('distro-message').textContent = `Switching distribution to ${distro}…`;
+$('reset-vm').onclick = async () => {
+  const ok = await confirmAction({
+    title: 'Reset Docklet VM?',
+    message: `This will unregister “${DISTRO}” and permanently delete all containers, images, and volumes inside it. You can reinstall a clean VM afterward.`,
+    confirmLabel: 'Reset VM',
+    danger: true,
+  });
+  if (!ok) return;
+  setupBusy = true;
+  syncVmButtons();
+  const initial = {label: 'Resetting Docklet VM', percent: null};
+  renderProgress('overview', initial);
+  renderProgress('vm', initial);
+  $('vm-message').textContent = `Removing ${DISTRO}…`;
+  scheduleUpdate(350);
   try {
-    const saved = await invoke('set_distro', {distro});
-    $('distro-message').textContent = `Active distro: ${saved}. Click Install PowerShell bridge if your profiles still point to an older distro.`;
-    await update();
+    const msg = await invoke('reset_vm');
+    $('vm-message').textContent = msg;
     await integrations();
+    await update();
   } catch (error) {
-    $('distro-message').textContent = String(error);
+    renderProgress('overview', null);
+    renderProgress('vm', null);
+    $('vm-message').textContent = String(error);
   } finally {
-    $('save-distro').disabled = false;
-    distroSelect.disabled = false;
+    setupBusy = false;
+    syncVmButtons();
   }
 };
 
-$('install').onclick = async () => {
-  const ok = await confirmAction({
-    title: 'Install PowerShell bridge',
-    message: `Add the docker function to your PowerShell profiles? PowerShell docker commands will forward to ${activeDistro}.`,
-    confirmLabel: 'Install',
-  });
-  if (!ok) return;
-  $('install').disabled = true;
-  try { $('bridge-message').textContent = await invoke('install_bridge'); await integrations(); }
-  catch (error) { $('bridge-message').textContent = String(error); }
-  finally { $('install').disabled = false; }
+let hubBusy = false;
+let hubProfile = null;
+
+function hubProfileDisplay(profile) {
+  const login = profile.login || '';
+  const isEmail = login.includes('@');
+  const displayName = profile.full_name || profile.username || (isEmail ? login.split('@')[0] : login);
+  const subParts = [];
+  if (profile.username && profile.username !== displayName) subParts.push(`@${profile.username}`);
+  const email = profile.email || (isEmail ? login : '');
+  if (email && email !== displayName) subParts.push(email);
+  if (!subParts.length && profile.username) subParts.push(`@${profile.username}`);
+  const parts = displayName.split(/[\s._-]+/).filter(Boolean);
+  const initials = (parts.length >= 2
+    ? parts[0][0] + parts[1][0]
+    : displayName.slice(0, 2)
+  ).toUpperCase() || '?';
+  return {
+    initials,
+    name: displayName,
+    sub: subParts.join(' · '),
+    avatarUrl: profile.avatar_url || null,
+  };
+}
+
+function syncHubControls() {
+  const ready = document.body.dataset.phase === 'ready';
+  const pill = $('hub-status');
+  if (hubProfile) {
+    const view = hubProfileDisplay(hubProfile);
+    pill.textContent = 'Connected';
+    pill.dataset.state = 'ok';
+    $('hub-form').hidden = true;
+    $('hub-profile').hidden = false;
+    $('hub-footer').hidden = false;
+    const avatar = $('hub-avatar');
+    avatar.replaceChildren();
+    if (view.avatarUrl) {
+      const img = document.createElement('img');
+      img.src = view.avatarUrl;
+      img.alt = '';
+      img.referrerPolicy = 'no-referrer';
+      img.onerror = () => { avatar.textContent = view.initials; };
+      avatar.append(img);
+    } else {
+      avatar.textContent = view.initials;
+    }
+    $('hub-name').textContent = view.name;
+    $('hub-email').textContent = view.sub;
+  } else {
+    pill.textContent = ready ? 'Not signed in' : 'Engine offline';
+    pill.dataset.state = '';
+    $('hub-form').hidden = false;
+    $('hub-profile').hidden = true;
+    $('hub-footer').hidden = true;
+  }
+  const disabled = hubBusy || !ready;
+  $('hub-user').disabled = disabled;
+  $('hub-pass').disabled = disabled;
+  $('hub-login').disabled = disabled;
+  $('hub-logout').disabled = disabled;
+}
+
+async function loadHubStatus() {
+  if (document.body.dataset.phase !== 'ready') {
+    hubProfile = null;
+    syncHubControls();
+    return;
+  }
+  try {
+    hubProfile = await invoke('docker_hub_status');
+  } catch {
+    hubProfile = null;
+  }
+  syncHubControls();
+  if (isHubImagesView() && !hubState.searched) loadHubMyRepos({silent: true});
+}
+
+$('hub-form').onsubmit = async e => {
+  e.preventDefault();
+  const username = $('hub-user').value.trim();
+  const secret = $('hub-pass').value;
+  if (!username || !secret) return;
+  hubBusy = true;
+  syncHubControls();
+  $('hub-login').textContent = 'Signing in…';
+  $('hub-message').textContent = '';
+  try {
+    const signedUser = await invoke('docker_hub_login', {username, secret});
+    $('hub-pass').value = '';
+    hubProfile = {login: signedUser};
+    hubState.myReposLoaded = false;
+    $('hub-message').textContent = '';
+    await loadHubStatus();
+  } catch (error) {
+    $('hub-pass').value = '';
+    $('hub-message').textContent = String(error);
+  } finally {
+    hubBusy = false;
+    $('hub-login').textContent = 'Sign in';
+    syncHubControls();
+  }
 };
 
-$('test').onclick = async () => {
-  $('test').disabled = true;
-  $('bridge-message').textContent = 'Testing a fresh shell and Docker connection…';
-  try { $('bridge-message').textContent = await invoke('test_bridge', {shell: shellSelect.value}); }
-  catch (error) { $('bridge-message').textContent = String(error); }
-  finally { $('test').disabled = false; }
+$('hub-logout').onclick = async () => {
+  hubBusy = true;
+  syncHubControls();
+  $('hub-logout').textContent = 'Signing out…';
+  $('hub-message').textContent = '';
+  try {
+    await invoke('docker_hub_logout');
+    hubProfile = null;
+    hubState.myRepos = [];
+    hubState.myReposUser = null;
+    hubState.myReposLoaded = false;
+    $('hub-user').value = '';
+    $('hub-pass').value = '';
+    $('hub-message').textContent = '';
+  } catch (error) {
+    $('hub-message').textContent = String(error);
+  } finally {
+    hubBusy = false;
+    $('hub-logout').textContent = 'Sign out';
+    syncHubControls();
+  }
 };
 
 $('autostart').onchange = async () => {
@@ -1373,7 +2173,6 @@ $('autostart').onchange = async () => {
 };
 
 update();
-setInterval(update, 1000);
 </script>
 </body>
 </html>

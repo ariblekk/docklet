@@ -16,8 +16,9 @@ target/
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 
-# Tauri generated schemas
+# Tauri generated schemas and bundled CLI shim
 gen/schemas/
+gen/bin/
 
 # Local UI verification screenshots
 shots/

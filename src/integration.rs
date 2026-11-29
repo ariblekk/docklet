@@ -1,6 +1,6 @@
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
+use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::Arc;
 
 fn powershell(script: &str) -> Result<String, String> {
     let mut cmd = Command::new("powershell.exe");
@@ -18,20 +18,13 @@ fn powershell(script: &str) -> Result<String, String> {
     }
 }
 
-#[derive(Deserialize)]
-struct PsState {
-    windows_bridge: bool,
-    pwsh_bridge: bool,
-    autostart: bool,
-}
-
 #[derive(Serialize)]
 pub struct Integration {
-    pub distro: String,
-    pub distros: Vec<String>,
+    pub version: &'static str,
+    pub distro: &'static str,
+    pub wsl_ready: bool,
+    pub vm_installed: bool,
     pub wsl_error: Option<String>,
-    pub windows_bridge: bool,
-    pub pwsh_bridge: bool,
     pub autostart: bool,
 }
 
@@ -39,56 +32,72 @@ const RUN_KEY: &str = r"HKCU:\Software\Microsoft\Windows\CurrentVersion\Run";
 const RUN_NAME: &str = "Docklet";
 const LEGACY_RUN_NAME: &str = "UbuntuDockerLauncher";
 
-fn startup_value(exe: &std::path::Path) -> Result<String, String> {
+fn startup_value(exe: &Path) -> Result<String, String> {
     let exe = exe.to_str().ok_or("Application path is not valid Unicode.")?;
-    if exe.contains(['"', '\r', '\n']) { return Err("Invalid application path.".into()); }
+    if exe.contains(['"', '\r', '\n']) {
+        return Err("Invalid application path.".into());
+    }
     Ok(format!("\"{exe}\" --background"))
 }
 
-fn ps_quote(value: &str) -> String { format!("'{}'", value.replace('\'', "''")) }
+fn ps_quote(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "''"))
+}
 
-fn read_ps_state(distro: &str) -> Result<PsState, String> {
+fn read_autostart() -> Result<bool, String> {
     let expected = startup_value(&std::env::current_exe().map_err(|e| e.to_string())?)?;
-    let script = format!(r#"
+    let script = format!(
+        r#"
 $ErrorActionPreference = 'Stop'
-[Console]::OutputEncoding = [Text.Encoding]::UTF8
-$docs = [Environment]::GetFolderPath('MyDocuments')
-$distroPattern = '(?i)& wsl\.exe -d ' + [regex]::Escape({distro}) + ' --cd \$PWD\.Path -e docker @args'
-function HasBridge($path) {{
-    if (-not (Test-Path -LiteralPath $path)) {{ return $false }}
-    $text = [IO.File]::ReadAllText($path)
-    return (($text.Contains('# >>> Docklet >>>') -or $text.Contains('# >>> Ubuntu Docker Launcher >>>')) -and ($text -match $distroPattern) -and $text.Contains('--list --running --quiet'))
-}}
 $run = $null
 if (Test-Path -LiteralPath '{RUN_KEY}') {{
     $run = (Get-Item -LiteralPath '{RUN_KEY}').GetValue('{RUN_NAME}', $null)
 }}
-@{{
-    windows_bridge = [bool](HasBridge (Join-Path $docs 'WindowsPowerShell\profile.ps1'))
-    pwsh_bridge = [bool](HasBridge (Join-Path $docs 'PowerShell\profile.ps1'))
-    autostart = ($run -eq {expected})
-}} | ConvertTo-Json -Compress
-"#, distro = ps_quote(distro), expected = ps_quote(&expected));
-    serde_json::from_str(&powershell(&script)?).map_err(|e| e.to_string())
+if ($run -eq {expected}) {{ 'true' }} else {{ 'false' }}
+"#,
+        expected = ps_quote(&expected)
+    );
+    Ok(powershell(&script)?.trim() == "true")
 }
 
 #[tauri::command]
-pub async fn integration_status(engine: tauri::State<'_, Arc<super::Engine>>) -> Result<Integration, String> {
-    let distro = engine.current_distro();
+pub async fn integration_status() -> Result<Integration, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let state = read_ps_state(&distro)?;
-        let list_result = super::list_distros();
-        let wsl_error = super::classify_distro_availability(&distro, list_result.clone()).err();
-        let distros = list_result.unwrap_or_default();
+        let autostart = read_autostart()?;
+        let (wsl_ready, vm_installed, wsl_error) = match super::check_distro_availability() {
+            super::DistroAvailability::Ready => (true, true, None),
+            super::DistroAvailability::VmMissing(msg) => (true, false, Some(msg)),
+            super::DistroAvailability::WslMissing(msg) | super::DistroAvailability::Error(msg) => {
+                (false, false, Some(msg))
+            }
+        };
         Ok(Integration {
-            distro,
-            distros,
+            version: env!("CARGO_PKG_VERSION"),
+            distro: super::DISTRO,
+            wsl_ready,
+            vm_installed,
             wsl_error,
-            windows_bridge: state.windows_bridge,
-            pwsh_bridge: state.pwsh_bridge,
-            autostart: state.autostart,
+            autostart,
         })
-    }).await.map_err(|e| e.to_string())?
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+const REPO_URL: &str = "https://github.com/ariblekk/docklet";
+
+#[tauri::command]
+pub fn open_project_repo() -> Result<(), String> {
+    let mut cmd = Command::new("cmd.exe");
+    cmd.args(["/C", "start", "", REPO_URL]);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    cmd.spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Failed to open {REPO_URL}: {e}"))
 }
 
 #[tauri::command]
@@ -101,51 +110,120 @@ pub async fn set_autostart(enabled: bool) -> Result<(), String> {
             format!("$ErrorActionPreference='Stop'; foreach ($n in @('{RUN_NAME}','{LEGACY_RUN_NAME}')) {{ if (Get-ItemProperty -Path '{RUN_KEY}' -Name $n -ErrorAction SilentlyContinue) {{ Remove-ItemProperty -Path '{RUN_KEY}' -Name $n }} }}")
         };
         powershell(&script).map(|_| ())
-    }).await.map_err(|e| e.to_string())?
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
-fn run_bridge_test(shell: &str, distro: &str) -> Result<String, String> {
-    let executable = match shell {
-        "windows" => "powershell.exe",
-        "pwsh" => "pwsh.exe",
-        _ => return Err("Unknown shell.".into()),
+fn normalize_path_entry(entry: &str) -> String {
+    let trimmed = entry.trim().trim_matches('"');
+    let without_slash = if trimmed.len() > 3 {
+        trimmed.trim_end_matches(['\\', '/'])
+    } else {
+        trimmed
     };
-    // Test a fresh normal shell, including user profiles, not a temporary injected function.
-    let script = format!(r#"
+    without_slash.to_ascii_lowercase()
+}
+
+fn append_path_entry(existing: &str, entry: &str) -> Option<String> {
+    let target = normalize_path_entry(entry);
+    if target.is_empty() {
+        return None;
+    }
+    let already_present = existing
+        .split(';')
+        .any(|part| normalize_path_entry(part) == target);
+    if already_present {
+        return None;
+    }
+    let clean_existing = existing.trim().trim_end_matches(';');
+    if clean_existing.is_empty() {
+        Some(entry.to_string())
+    } else {
+        Some(format!("{clean_existing};{entry}"))
+    }
+}
+
+#[cfg(windows)]
+fn broadcast_environment_change() {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SendMessageTimeoutW, HWND_BROADCAST, SMTO_ABORTIFHUNG, WM_SETTINGCHANGE,
+    };
+    let env: Vec<u16> = "Environment\0".encode_utf16().collect();
+    unsafe {
+        SendMessageTimeoutW(
+            HWND_BROADCAST,
+            WM_SETTINGCHANGE,
+            0,
+            env.as_ptr() as isize,
+            SMTO_ABORTIFHUNG,
+            1_000,
+            std::ptr::null_mut(),
+        );
+    }
+}
+
+fn resolve_cli_bin_dir() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let exe_dir = exe.parent()?;
+    // Installed layout (Tauri bundle resource): <install_dir>\bin\docker.exe
+    let bundled_dir = exe_dir.join("bin");
+    if bundled_dir.join("docker.exe").is_file() {
+        return Some(bundled_dir);
+    }
+    // Portable / dev layout: copy sibling docker.exe into %LOCALAPPDATA%\Docklet\bin
+    let sibling = exe_dir.join("docker.exe");
+    if !sibling.is_file() {
+        return None;
+    }
+    let target_dir = PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+        .join("Docklet")
+        .join("bin");
+    if std::fs::create_dir_all(&target_dir).is_err() {
+        return None;
+    }
+    let target = target_dir.join("docker.exe");
+    let same_size = std::fs::metadata(&target).ok().map(|m| m.len())
+        == std::fs::metadata(&sibling).ok().map(|m| m.len());
+    if !same_size {
+        let _ = std::fs::copy(&sibling, &target);
+    }
+    target.is_file().then_some(target_dir)
+}
+
+/// Appends Docklet's `bin` folder (containing the `docker.exe` shim) to the end of User PATH
+/// so it works across PowerShell, CMD, Git Bash, and IDEs without shadowing an existing `docker.exe`.
+pub fn ensure_docker_cli_on_path() {
+    let Some(bin_dir) = resolve_cli_bin_dir() else { return };
+    let Some(bin_str) = bin_dir.to_str() else { return };
+    if bin_str.contains([';', '\r', '\n']) {
+        return;
+    }
+    let read_script = r#"
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
-$cmd = Get-Command docker -ErrorAction Stop
-$pattern = '(?i)wsl\.exe -d ' + [regex]::Escape({distro}) + ' --cd'
-if ($cmd.CommandType -ne 'Function' -or $cmd.Definition -notmatch $pattern) {{
-    throw "The docker command does not point to {raw} yet. Reinstall the bridge for this distro."
-}}
-docker info --format '{{{{.ServerVersion}}}}'
-if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }}
-"#, distro = ps_quote(distro), raw = distro);
-    let mut cmd = Command::new(executable);
-    cmd.args(["-NonInteractive", "-Command", &script]);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x08000000);
+$key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $false)
+if ($null -eq $key) { exit 0 }
+$val = $key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+$key.Close()
+[Console]::Out.Write($val)
+"#;
+    let Ok(existing) = powershell(read_script) else { return };
+    let Some(updated) = append_path_entry(&existing, bin_str) else { return };
+    let write_script = format!(
+        r#"
+$ErrorActionPreference = 'Stop'
+$key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+$kind = if ($key.GetValueNames() -contains 'Path') {{ $key.GetValueKind('Path') }} else {{ [Microsoft.Win32.RegistryValueKind]::ExpandString }}
+$key.SetValue('Path', {val}, $kind)
+$key.Close()
+"#,
+        val = ps_quote(&updated)
+    );
+    if powershell(&write_script).is_ok() {
+        #[cfg(windows)]
+        broadcast_environment_change();
     }
-    let result = super::output(cmd)?;
-    if result.status.success() && result.stderr.is_empty() {
-        Ok(format!("Bridge working · Docker Engine {}", super::decode_output(&result.stdout)))
-    } else {
-        Err(format!(
-            "Test failed. Make sure the shell is installed and profiles are allowed to run.\n{}",
-            super::command_error(&result, "Shell returned an error with no output.")
-        ))
-    }
-}
-
-#[tauri::command]
-pub async fn test_bridge(shell: String, engine: tauri::State<'_, Arc<super::Engine>>) -> Result<String, String> {
-    let distro = engine.current_distro();
-    tauri::async_runtime::spawn_blocking(move || run_bridge_test(&shell, &distro))
-        .await
-        .map_err(|e| e.to_string())?
 }
 
 fn patch_wslconfig(existing: &str) -> Option<String> {
@@ -183,7 +261,7 @@ fn patch_wslconfig(existing: &str) -> Option<String> {
 // ponytail: configure WSL idle cache reclaim automatically only when unset; never overwrite user values.
 pub fn ensure_wsl_memory_reclaim() {
     let Some(home) = std::env::var_os("USERPROFILE") else { return };
-    let path = std::path::PathBuf::from(home).join(".wslconfig");
+    let path = PathBuf::from(home).join(".wslconfig");
     let existing = match std::fs::read_to_string(&path) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
@@ -222,26 +300,23 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "Reads this Windows user's real profiles and tests a fresh shell against the running engine"]
-    fn live_integration_read_and_bridge() {
-        let state = read_ps_state(super::super::DEFAULT_DISTRO).unwrap();
-        println!(
-            "Windows bridge: {}, PowerShell 7 bridge: {}, autostart: {}",
-            state.windows_bridge, state.pwsh_bridge, state.autostart
+    fn appends_cli_bin_to_user_path_without_duplicates_or_shadowing() {
+        let dir = r"C:\Users\me\AppData\Local\Docklet\bin";
+        assert_eq!(append_path_entry("", dir).unwrap(), dir);
+        assert_eq!(
+            append_path_entry(r"%USERPROFILE%\bin;C:\Tools;", dir).unwrap(),
+            r"%USERPROFILE%\bin;C:\Tools;C:\Users\me\AppData\Local\Docklet\bin"
         );
-        let shell = if state.windows_bridge { "windows" } else if state.pwsh_bridge { "pwsh" } else { return };
-        let result = run_bridge_test(shell, super::super::DEFAULT_DISTRO).unwrap();
-        assert!(result.contains("Bridge working"));
-        println!("{result}");
+        assert!(append_path_entry(r"C:\Tools;c:\users\me\appdata\local\docklet\bin\", dir).is_none());
     }
 
     #[test]
     fn startup_command_quotes_executable_and_starts_hidden() {
         assert_eq!(
-            startup_value(std::path::Path::new(r"C:\Program Files\Docklet\docklet.exe")).unwrap(),
+            startup_value(Path::new(r"C:\Program Files\Docklet\docklet.exe")).unwrap(),
             r#""C:\Program Files\Docklet\docklet.exe" --background"#
         );
         assert_eq!(ps_quote("it's"), "'it''s'");
-        assert!(startup_value(std::path::Path::new("bad\"path")).is_err());
+        assert!(startup_value(Path::new("bad\"path")).is_err());
     }
 }

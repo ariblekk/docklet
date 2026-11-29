@@ -40,5 +40,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN : > /etc/machine-id \
     && printf '[boot]\nsystemd=true\n\n[user]\ndefault=root\n\n[interop]\nenabled=true\nappendWindowsPath=true\n\n[network]\ngenerateResolvConf=true\n' \
       > /etc/wsl.conf \
-    && printf '[oobe]\ndefaultUid = 0\ndefaultName = Docklet\n' \
+    && printf '[oobe]\ndefaultUid = 0\ndefaultName = docklet-machine\n' \
       > /etc/wsl-distribution.conf
