@@ -21,3 +21,6 @@ gen/schemas/
 
 # Local UI verification screenshots
 shots/
+
+# Built WSL rootfs artifacts
+dist/

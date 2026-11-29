@@ -6,7 +6,7 @@ mod integration;
 
 use serde::Serialize;
 use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -17,6 +17,9 @@ use tauri::{
 };
 
 pub(crate) const DEFAULT_DISTRO: &str = "Ubuntu";
+const MANAGED_DISTRO: &str = "docklet";
+// ponytail: fixed single-arch x64 release URL; add arch detection + SHA-256 verification when shipping arm64 or public installers.
+const ROOTFS_URL: &str = "https://github.com/ariblekk/docklet/releases/download/rootfs-latest/docklet-debian.tar.gz";
 
 #[derive(Clone, PartialEq, Serialize)]
 struct Status {
@@ -454,6 +457,59 @@ fn retry(engine: tauri::State<'_, Arc<Engine>>) {
     trigger_retry(engine.inner());
 }
 
+fn switch_distro_locked(app: &tauri::AppHandle, engine: &Arc<Engine>, clean: &str) -> Result<(), String> {
+    if let Some(path) = distro_config_path(app) {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(&path, clean).map_err(|e| e.to_string())?;
+    }
+    release_keeper(engine);
+    *engine.distro.lock().unwrap() = clean.to_string();
+    if let Some(quit) = engine.tray_quit.lock().unwrap().as_ref() {
+        let _ = quit.set_text(format!("Quit & stop {clean}"));
+    }
+    *engine.status.lock().unwrap() = Status {
+        phase: "starting".into(),
+        detail: format!("Waking {clean} and checking Docker…"),
+        running: 0,
+        distro: clean.to_string(),
+    };
+    Ok(())
+}
+
+fn download_rootfs_cmd(url: &str, dest: &Path) -> Command {
+    let mut cmd = Command::new("curl.exe");
+    cmd.args(["-fsSL", "--retry", "2", "--connect-timeout", "20", "-o"]).arg(dest).arg(url);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    cmd
+}
+
+fn import_distro_cmd(distro: &str, vm_dir: &Path, tarball: &Path) -> Command {
+    let mut cmd = Command::new("wsl.exe");
+    cmd.args(["--import", distro]).arg(vm_dir).arg(tarball).args(["--version", "2"]);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    cmd
+}
+
+fn managed_vm_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        return Ok(PathBuf::from(local).join("Docklet").join("vm"));
+    }
+    app.path()
+        .app_local_data_dir()
+        .map(|d| d.join("vm"))
+        .map_err(|e| format!("Could not resolve Docklet VM directory: {e}"))
+}
+
 #[tauri::command]
 async fn set_distro(
     distro: String,
@@ -466,28 +522,66 @@ async fn set_distro(
     }
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        if let Some(path) = distro_config_path(&app) {
-            if let Some(parent) = path.parent() {
-                std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-            }
-            std::fs::write(&path, &clean).map_err(|e| e.to_string())?;
-        }
         {
             let _op = engine.operation.lock().unwrap();
-            release_keeper(&engine);
-            *engine.distro.lock().unwrap() = clean.clone();
-            if let Some(quit) = engine.tray_quit.lock().unwrap().as_ref() {
-                let _ = quit.set_text(format!("Quit & stop {clean}"));
-            }
-            *engine.status.lock().unwrap() = Status {
-                phase: "starting".into(),
-                detail: format!("Waking {clean} and checking Docker…"),
-                running: 0,
-                distro: clean.clone(),
-            };
+            switch_distro_locked(&app, &engine, &clean)?;
         }
         start_engine(engine);
         Ok(clean)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn install_vm(
+    app: tauri::AppHandle,
+    engine: tauri::State<'_, Arc<Engine>>,
+) -> Result<String, String> {
+    if engine.stopping.load(Ordering::SeqCst) {
+        return Err("Stopping WSL. Please wait.".into());
+    }
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _op = engine.operation.lock().unwrap();
+        let distros = list_distros()?;
+        if distros.iter().any(|d| d.eq_ignore_ascii_case(MANAGED_DISTRO)) {
+            return Err(format!("WSL distribution \"{MANAGED_DISTRO}\" already exists. Select it in Settings."));
+        }
+        let vm_dir = managed_vm_dir(&app)?;
+        if vm_dir.join("ext4.vhdx").exists() {
+            return Err(format!("Existing VM disk found at {}. Remove or rename it before reinstalling.", vm_dir.display()));
+        }
+        std::fs::create_dir_all(&vm_dir).map_err(|e| format!("Could not create VM folder: {e}"))?;
+        let tmp_tar = vm_dir.join("docklet-debian.tar.gz.part");
+
+        let outcome = (|| -> Result<(), String> {
+            engine.set("starting", "Downloading Docklet VM (~150 MB)…", 0);
+            let dl = output_with_timeout(download_rootfs_cmd(ROOTFS_URL, &tmp_tar), Duration::from_secs(600))?;
+            if !dl.status.success() {
+                return Err(command_error(&dl, "Failed to download Docklet VM image."));
+            }
+            let size = std::fs::metadata(&tmp_tar).map(|m| m.len()).unwrap_or(0);
+            if size < 1_000_000 {
+                return Err("Downloaded VM image looks incomplete. Please try again.".into());
+            }
+            engine.set("starting", "Importing Docklet VM into WSL 2…", 0);
+            let imp = output_with_timeout(import_distro_cmd(MANAGED_DISTRO, &vm_dir, &tmp_tar), Duration::from_secs(180))?;
+            if !imp.status.success() {
+                return Err(command_error(&imp, "Failed to import Docklet VM into WSL 2."));
+            }
+            Ok(())
+        })();
+        let _ = std::fs::remove_file(&tmp_tar);
+
+        if let Err(err) = outcome {
+            engine.set("error", &err, 0);
+            return Err(err);
+        }
+        switch_distro_locked(&app, &engine, MANAGED_DISTRO)?;
+        drop(_op);
+        start_engine(engine);
+        Ok(format!("Installed and switched to {MANAGED_DISTRO}."))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -730,6 +824,7 @@ fn main() {
             status,
             retry,
             set_distro,
+            install_vm,
             install_bridge,
             integration::integration_status,
             integration::set_autostart,
@@ -949,5 +1044,16 @@ mod tests {
         let root = wsl("Debian", true, &["systemctl", "start", "docker"]);
         let args: Vec<_> = root.get_args().map(|s| s.to_string_lossy().into_owned()).collect();
         assert_eq!(args, ["-d", "Debian", "-u", "root", "-e", "systemctl", "start", "docker"]);
+    }
+
+    #[test]
+    fn builds_rootfs_download_and_wsl_import_commands() {
+        let dl = download_rootfs_cmd(ROOTFS_URL, Path::new(r"C:\tmp\rootfs.tar.gz.part"));
+        let dl_args: Vec<_> = dl.get_args().map(|s| s.to_string_lossy().into_owned()).collect();
+        assert_eq!(dl_args, ["-fsSL", "--retry", "2", "--connect-timeout", "20", "-o", r"C:\tmp\rootfs.tar.gz.part", ROOTFS_URL]);
+
+        let imp = import_distro_cmd(MANAGED_DISTRO, Path::new(r"C:\vm"), Path::new(r"C:\tmp\rootfs.tar.gz.part"));
+        let imp_args: Vec<_> = imp.get_args().map(|s| s.to_string_lossy().into_owned()).collect();
+        assert_eq!(imp_args, ["--import", "docklet", r"C:\vm", r"C:\tmp\rootfs.tar.gz.part", "--version", "2"]);
     }
 }

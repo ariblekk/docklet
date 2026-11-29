@@ -1,0 +1,36 @@
+name: Build WSL Rootfs
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  rootfs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Debian Docker rootfs
+        run: |
+          set -euo pipefail
+          DOCKER_BUILDKIT=1 docker build --output type=tar,dest=- rootfs | gzip -9 > docklet-debian.tar.gz
+          sha256sum docklet-debian.tar.gz > docklet-debian.tar.gz.sha256
+          ls -lh docklet-debian.tar.gz
+
+      - name: Publish to rootfs-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view rootfs-latest >/dev/null 2>&1; then
+            gh release upload rootfs-latest docklet-debian.tar.gz docklet-debian.tar.gz.sha256 --clobber
+          else
+            gh release create rootfs-latest docklet-debian.tar.gz docklet-debian.tar.gz.sha256 \
+              --title "Docklet Debian Rootfs" \
+              --notes "Minimal Debian Bookworm WSL 2 rootfs with systemd and Docker Engine preinstalled."
+          fi

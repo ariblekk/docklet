@@ -5,9 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Docklet</title>
 <style>
+  @font-face { font-family: 'Poppins'; font-style: normal; font-weight: 400; font-display: swap; src: url('./fonts/poppins-400.woff2') format('woff2'); }
+  @font-face { font-family: 'Poppins'; font-style: normal; font-weight: 500; font-display: swap; src: url('./fonts/poppins-500.woff2') format('woff2'); }
+  @font-face { font-family: 'Poppins'; font-style: normal; font-weight: 600; font-display: swap; src: url('./fonts/poppins-600.woff2') format('woff2'); }
+
   :root {
     color-scheme: light;
-    font: 13px/1.45 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font: 13px/1.45 'Poppins', 'Segoe UI', system-ui, -apple-system, sans-serif;
     --bg: #fafafa;
     --surface: #ffffff;
     --subtle: #f4f4f5;
@@ -497,10 +501,7 @@
 <div class="sidebar">
   <div class="brand-row">
     <div class="brand-mark" aria-hidden="true">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
-        <path d="M12 3 20 7.5v9L12 21 4 16.5v-9L12 3Z"/>
-        <path d="M4 7.5 12 12l8-4.5M12 12v9"/>
-      </svg>
+      <svg width="17" height="17" viewBox="0 0 256 256" fill="currentColor"><path d="M225.6,62.64l-88-48.17a19.91,19.91,0,0,0-19.2,0l-88,48.17A20,20,0,0,0,20,80.19v95.62a20,20,0,0,0,10.4,17.55l88,48.17a19.89,19.89,0,0,0,19.2,0l88-48.17A20,20,0,0,0,236,175.81V80.19A20,20,0,0,0,225.6,62.64ZM128,36.57,200,76,128,115.4,56,76ZM44,96.79l72,39.4v76.67L44,173.44Zm96,116.07V136.19l72-39.4v76.65Z"/></svg>
     </div>
     <div class="brand-copy">
       <span class="brand">Docklet</span>
@@ -510,42 +511,39 @@
 
   <nav class="nav" aria-label="Main">
     <button type="button" class="nav-item active" data-view="overview">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      <svg width="15" height="15" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M100,36H56A20,20,0,0,0,36,56v44a20,20,0,0,0,20,20h44a20,20,0,0,0,20-20V56A20,20,0,0,0,100,36ZM96,96H60V60H96ZM200,36H156a20,20,0,0,0-20,20v44a20,20,0,0,0,20,20h44a20,20,0,0,0,20-20V56A20,20,0,0,0,200,36Zm-4,60H160V60h36Zm-96,40H56a20,20,0,0,0-20,20v44a20,20,0,0,0,20,20h44a20,20,0,0,0,20-20V156A20,20,0,0,0,100,136Zm-4,60H60V160H96Zm104-60H156a20,20,0,0,0-20,20v44a20,20,0,0,0,20,20h44a20,20,0,0,0,20-20V156A20,20,0,0,0,200,136Zm-4,60H160V160h36Z"/></svg>
       <span>Overview</span>
     </button>
     <div class="nav-label">Docker</div>
     <button type="button" class="nav-item" data-view="containers">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5 12 4l9 4.5-9 4.5-9-4.5Z"/><path d="M3 12.5 12 17l9-4.5M3 16.5 12 21l9-4.5"/></svg>
+      <svg width="15" height="15" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M225.6,62.64l-88-48.17a19.91,19.91,0,0,0-19.2,0l-88,48.17A20,20,0,0,0,20,80.19v95.62a20,20,0,0,0,10.4,17.55l88,48.17a19.89,19.89,0,0,0,19.2,0l88-48.17A20,20,0,0,0,236,175.81V80.19A20,20,0,0,0,225.6,62.64ZM128,36.57,200,76,178.57,87.73l-72-39.42Zm0,78.83L56,76,81.56,62l72,39.41ZM44,96.79l72,39.4v76.67L44,173.44Zm96,116.07V136.19l24-13.13V152a12,12,0,0,0,24,0V109.92l24-13.13v76.65Z"/></svg>
       <span>Containers</span>
       <span class="nav-count" id="count-containers" hidden></span>
     </button>
     <button type="button" class="nav-item" data-view="images">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg>
+      <svg width="15" height="15" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M234.36,170A12,12,0,0,1,230,186.37l-96,56a12,12,0,0,1-12.1,0l-96-56a12,12,0,0,1,12.09-20.74l90,52.48L218,165.63A12,12,0,0,1,234.36,170ZM218,117.63,128,170.11,38.05,117.63A12,12,0,0,0,26,138.37l96,56a12,12,0,0,0,12.1,0l96-56A12,12,0,0,0,218,117.63ZM20,80a12,12,0,0,1,6-10.37l96-56a12.06,12.06,0,0,1,12.1,0l96,56a12,12,0,0,1,0,20.74l-96,56a12,12,0,0,1-12.1,0l-96-56A12,12,0,0,1,20,80Zm35.82,0L128,122.11,200.18,80,128,37.89Z"/></svg>
       <span>Images</span>
       <span class="nav-count" id="count-images" hidden></span>
     </button>
     <button type="button" class="nav-item" data-view="volumes">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
+      <svg width="15" height="15" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M196,35.52C177.62,25.51,153.48,20,128,20S78.38,25.51,60,35.52C39.37,46.79,28,62.58,28,80v96c0,17.42,11.37,33.21,32,44.48,18.35,10,42.49,15.52,68,15.52s49.62-5.51,68-15.52c20.66-11.27,32-27.06,32-44.48V80C228,62.58,216.63,46.79,196,35.52ZM204,128c0,17-31.21,36-76,36s-76-19-76-36v-8.46a88.9,88.9,0,0,0,8,4.94c18.35,10,42.49,15.52,68,15.52s49.62-5.51,68-15.52a88.9,88.9,0,0,0,8-4.94ZM128,44c44.79,0,76,19,76,36s-31.21,36-76,36S52,97,52,80,83.21,44,128,44Zm0,168c-44.79,0-76-19-76-36v-8.46a88.9,88.9,0,0,0,8,4.94c18.35,10,42.49,15.52,68,15.52s49.62-5.51,68-15.52a88.9,88.9,0,0,0,8-4.94V176C204,193,172.79,212,128,212Z"/></svg>
       <span>Volumes</span>
       <span class="nav-count" id="count-volumes" hidden></span>
     </button>
     <button type="button" class="nav-item" data-view="networks">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.3 10.8 7.4-3.6M8.3 13.2l7.4 3.6"/></svg>
+      <svg width="15" height="15" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M200,152a35.77,35.77,0,0,0-16.46,4l-21.39-16.64A35.49,35.49,0,0,0,164,128.65l10.35-3.44A36,36,0,1,0,164,100c0,1.11.06,2.21.16,3.3l-7.78,2.59A36,36,0,0,0,128,92c-1,0-1.88,0-2.81.12l-4.45-10A36,36,0,1,0,96,92c1,0,1.88,0,2.81-.12l4.45,10a35.91,35.91,0,0,0-8.59,39.7L73.39,160.49a36,36,0,1,0,15.94,17.93l21.28-18.91a35.91,35.91,0,0,0,36.8-1.21L167,173.56A36,36,0,1,0,200,152Zm0-64a12,12,0,1,1-12,12A12,12,0,0,1,200,88ZM84,56A12,12,0,1,1,96,68,12,12,0,0,1,84,56ZM56,204a12,12,0,1,1,12-12A12,12,0,0,1,56,204Zm60-76a12,12,0,1,1,12,12A12,12,0,0,1,116,128Zm84,72a12,12,0,1,1,12-12A12,12,0,0,1,200,200Z"/></svg>
       <span>Networks</span>
       <span class="nav-count" id="count-networks" hidden></span>
     </button>
     <button type="button" class="nav-item" data-view="disk">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18M7 17.5h.01M11 17.5h.01"/></svg>
+      <svg width="15" height="15" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M208,36H48A20,20,0,0,0,28,56V200a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V56A20,20,0,0,0,208,36Zm-4,24v56H52V60ZM52,196V140H204v56ZM160,88a16,16,0,1,1,16,16A16,16,0,0,1,160,88Zm32,80a16,16,0,1,1-16-16A16,16,0,0,1,192,168Z"/></svg>
       <span>Disk usage</span>
     </button>
   </nav>
 
   <div class="sidebar-footer">
     <button type="button" class="nav-item" data-view="settings">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="3"/>
-        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .66.39 1.26 1 1.51.16.07.33.1.51.1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-      </svg>
+      <svg width="15" height="15" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,76a52,52,0,1,0,52,52A52.06,52.06,0,0,0,128,76Zm0,80a28,28,0,1,1,28-28A28,28,0,0,1,128,156Zm113.86-49.57A12,12,0,0,0,236,98.34L208.21,82.49l-.11-31.31a12,12,0,0,0-4.25-9.12,116,116,0,0,0-38-21.41,12,12,0,0,0-9.68.89L128,37.27,99.83,21.53a12,12,0,0,0-9.7-.9,116.06,116.06,0,0,0-38,21.47,12,12,0,0,0-4.24,9.1l-.14,31.34L20,98.35a12,12,0,0,0-5.85,8.11,110.7,110.7,0,0,0,0,43.11A12,12,0,0,0,20,157.66l27.82,15.85.11,31.31a12,12,0,0,0,4.25,9.12,116,116,0,0,0,38,21.41,12,12,0,0,0,9.68-.89L128,218.73l28.14,15.74a12,12,0,0,0,9.7.9,116.06,116.06,0,0,0,38-21.47,12,12,0,0,0,4.24-9.1l.14-31.34,27.81-15.81a12,12,0,0,0,5.85-8.11A110.7,110.7,0,0,0,241.86,106.43Zm-22.63,33.18-26.88,15.28a11.94,11.94,0,0,0-4.55,4.59c-.54,1-1.11,1.93-1.7,2.88a12,12,0,0,0-1.83,6.31L184.13,199a91.83,91.83,0,0,1-21.07,11.87l-27.15-15.19a12,12,0,0,0-5.86-1.53h-.29c-1.14,0-2.3,0-3.44,0a12.08,12.08,0,0,0-6.14,1.51L93,210.82A92.27,92.27,0,0,1,71.88,199l-.11-30.24a12,12,0,0,0-1.83-6.32c-.58-.94-1.16-1.91-1.7-2.88A11.92,11.92,0,0,0,63.7,155L36.8,139.63a86.53,86.53,0,0,1,0-23.24l26.88-15.28a12,12,0,0,0,4.55-4.58c.54-1,1.11-1.94,1.7-2.89a12,12,0,0,0,1.83-6.31L71.87,57A91.83,91.83,0,0,1,92.94,45.17l27.15,15.19a11.92,11.92,0,0,0,6.15,1.52c1.14,0,2.3,0,3.44,0a12.08,12.08,0,0,0,6.14-1.51L163,45.18A92.27,92.27,0,0,1,184.12,57l.11,30.24a12,12,0,0,0,1.83,6.32c.58.94,1.16,1.91,1.7,2.88A11.92,11.92,0,0,0,192.3,101l26.9,15.33A86.53,86.53,0,0,1,219.23,139.61Z"/></svg>
       <span>Settings</span>
     </button>
   </div>
@@ -559,7 +557,7 @@
       <input id="filter" class="search" type="search" placeholder="Filter…" aria-label="Filter" hidden>
       <button id="prune" class="ghost" hidden>Prune</button>
       <button id="refresh" class="icon-btn" hidden title="Refresh" aria-label="Refresh">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg>
+        <svg width="15" height="15" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"/></svg>
       </button>
     </div>
   </header>
@@ -571,8 +569,9 @@
           <svg width="80" height="80" viewBox="0 0 72 72" fill="none">
             <circle class="halo" cx="36" cy="36" r="31"/>
             <circle class="spin" cx="36" cy="36" r="31" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="48 148"/>
-            <path d="M36 18 50 26v16L36 50 22 42V26l14-8Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-            <path d="M22 26l14 8 14-8M36 34v16" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <g transform="translate(20 20) scale(0.125)" fill="currentColor">
+              <path d="M225.6,62.64l-88-48.17a19.91,19.91,0,0,0-19.2,0l-88,48.17A20,20,0,0,0,20,80.19v95.62a20,20,0,0,0,10.4,17.55l88,48.17a19.89,19.89,0,0,0,19.2,0l88-48.17A20,20,0,0,0,236,175.81V80.19A20,20,0,0,0,225.6,62.64ZM128,36.57,200,76,128,115.4,56,76ZM44,96.79l72,39.4v76.67L44,173.44Zm96,116.07V136.19l72-39.4v76.65Z"/>
+            </g>
             <g class="badge-ok">
               <circle cx="54" cy="54" r="10" fill="#15803d" stroke="#fafafa" stroke-width="2"/>
               <path d="m49.8 54 2.8 2.8 5.6-5.6" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -587,6 +586,7 @@
         <p id="detail">Connecting to Ubuntu…</p>
         <div class="home-actions">
           <button id="retry" disabled>Checking…</button>
+          <button id="overview-install-vm" class="primary" hidden>Install Docklet VM</button>
           <button id="open-resources" class="primary">Manage Docker</button>
         </div>
       </div>
@@ -605,11 +605,14 @@
           <div class="ui-select" id="distro" data-value="">
             <button type="button" class="select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="WSL Distribution" disabled>
               <span class="select-label">Checking…</span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              <svg width="13" height="13" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z"/></svg>
             </button>
             <div class="select-menu" role="listbox" hidden></div>
           </div>
           <button id="save-distro" disabled>Apply</button>
+        </div>
+        <div class="row" id="vm-install-row" hidden>
+          <button id="install-vm" class="primary">Install Docklet VM</button>
         </div>
         <p id="distro-message" class="feedback" role="status"></p>
         <p class="note">Defaults to <code>Ubuntu</code>. After changing distros, reinstall the PowerShell bridge so terminals target the new distro.</p>
@@ -628,7 +631,7 @@
           <div class="ui-select" id="shell" data-value="windows">
             <button type="button" class="select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="Shell to test">
               <span class="select-label">Windows PowerShell 5</span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              <svg width="13" height="13" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z"/></svg>
             </button>
             <div class="select-menu" role="listbox" hidden></div>
           </div>
@@ -668,7 +671,7 @@
     <div class="card-head">
       <h3 id="logs-title">Logs</h3>
       <button id="logs-refresh" class="icon-btn" type="button" title="Reload logs" aria-label="Reload logs">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg>
+        <svg width="15" height="15" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"/></svg>
       </button>
     </div>
     <pre id="logs-body" class="logs">Loading…</pre>
@@ -744,7 +747,7 @@ function createSelect(id, options, initialValue) {
       el.role = 'option';
       el.dataset.value = opt.value;
       el.setAttribute('aria-selected', 'false');
-      el.innerHTML = `<span></span><svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
+      el.innerHTML = `<span></span><svg class="check-mark" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></svg>`;
       el.firstChild.textContent = opt.label;
       el.onclick = () => { setValue(opt.value); close(); trigger.focus(); };
       menu.appendChild(el);
@@ -867,25 +870,19 @@ function el(tag, className, text) {
 }
 
 const ICONS = {
-  play: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>',
-  stop: '<rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="none"/>',
-  restart: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/>',
-  logs: '<path d="M4 5h16M4 12h16M4 19h10"/>',
-  trash: '<path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"/>',
-  box: '<path d="M3 8.5 12 4l9 4.5-9 4.5-9-4.5Z"/><path d="M3 12.5 12 17l9-4.5M3 16.5 12 21l9-4.5"/>',
-  layers: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/>',
-  database: '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  play: '<path d="M234.49,111.07,90.41,22.94A20,20,0,0,0,60,39.87V216.13a20,20,0,0,0,30.41,16.93l144.08-88.13a19.82,19.82,0,0,0,0-33.86ZM84,208.85V47.15L216.16,128Z"/>',
+  stop: '<path d="M200,36H56A20,20,0,0,0,36,56V200a20,20,0,0,0,20,20H200a20,20,0,0,0,20-20V56A20,20,0,0,0,200,36Zm-4,160H60V60H196Z"/>',
+  restart: '<path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"/>',
+  logs: '<path d="M72.5,150.63,100.79,128,72.5,105.37a12,12,0,1,1,15-18.74l40,32a12,12,0,0,1,0,18.74l-40,32a12,12,0,0,1-15-18.74ZM144,172h32a12,12,0,0,0,0-24H144a12,12,0,0,0,0,24ZM236,56V200a20,20,0,0,1-20,20H40a20,20,0,0,1-20-20V56A20,20,0,0,1,40,36H216A20,20,0,0,1,236,56Zm-24,4H44V196H212Z"/>',
+  trash: '<path d="M216,48H180V36A28,28,0,0,0,152,8H104A28,28,0,0,0,76,36V48H40a12,12,0,0,0,0,24h4V208a20,20,0,0,0,20,20H192a20,20,0,0,0,20-20V72h4a12,12,0,0,0,0-24ZM100,36a4,4,0,0,1,4-4h48a4,4,0,0,1,4,4V48H100Zm88,168H68V72H188ZM116,104v64a12,12,0,0,1-24,0V104a12,12,0,0,1,24,0Zm48,0v64a12,12,0,0,1-24,0V104a12,12,0,0,1,24,0Z"/>',
+  box: '<path d="M225.6,62.64l-88-48.17a19.91,19.91,0,0,0-19.2,0l-88,48.17A20,20,0,0,0,20,80.19v95.62a20,20,0,0,0,10.4,17.55l88,48.17a19.89,19.89,0,0,0,19.2,0l88-48.17A20,20,0,0,0,236,175.81V80.19A20,20,0,0,0,225.6,62.64ZM128,36.57,200,76,178.57,87.73l-72-39.42Zm0,78.83L56,76,81.56,62l72,39.41ZM44,96.79l72,39.4v76.67L44,173.44Zm96,116.07V136.19l24-13.13V152a12,12,0,0,0,24,0V109.92l24-13.13v76.65Z"/>',
 };
 function icon(name, size = 14) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('width', size);
   svg.setAttribute('height', size);
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.8');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('viewBox', '0 0 256 256');
+  svg.setAttribute('fill', 'currentColor');
   svg.setAttribute('aria-hidden', 'true');
   svg.innerHTML = ICONS[name] || '';
   return svg;
@@ -908,24 +905,14 @@ async function fetchRows(tab) {
 
 function emptyState(title, hint) {
   const wrap = el('div', 'empty');
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('width', '32');
-  svg.setAttribute('height', '32');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.4');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
-  svg.innerHTML = ICONS.box;
-  wrap.append(svg, el('strong', null, title));
+  wrap.append(icon('box', 32), el('strong', null, title));
   if (hint) wrap.append(el('span', null, hint));
   return wrap;
 }
 
 function matches(row, filter) {
   if (!filter) return true;
-  const haystack = [row.name, row.image, row.repository, row.tag, row.driver, row.kind, row.id, row.status]
+  const haystack = [row.name, row.image, row.repository, row.tag, row.driver, row.kind, row.id, row.state]
     .filter(Boolean).join(' ').toLowerCase();
   return haystack.includes(filter);
 }
@@ -1014,7 +1001,7 @@ function containerRow(c) {
   const dot = el('span', 'dot');
   dot.dataset.state = c.state || '';
   title.append(dot, el('span', 'name', c.name));
-  const meta = [c.status, c.ports].filter(Boolean).join(' · ');
+  const meta = [c.state, c.ports].filter(Boolean).join(' · ');
   main.append(title, el('div', 'item-sub', c.image));
   if (meta) main.append(el('div', 'item-sub', meta));
 
@@ -1037,7 +1024,7 @@ function imageRow(img) {
   const main = el('div', 'item-main');
   const dangling = !img.repository || img.repository === '<none>';
   const name = dangling ? 'dangling image' : `${img.repository}${img.tag && img.tag !== '<none>' ? ':' + img.tag : ''}`;
-  main.append(el('div', 'item-title', name), el('div', 'item-sub', `${img.size || '—'} · ${img.created_since || 'unknown'}`));
+  main.append(el('div', 'item-title', name), el('div', 'item-sub', img.size || '—'));
   main.append(el('div', 'item-sub mono', img.id.replace('sha256:', '').slice(0, 12)));
   const actions = el('div', 'item-actions');
   actions.append(actionButton('trash', 'Remove image', () => removeImage(img), true));
@@ -1212,6 +1199,13 @@ function confirmAction({title, message, confirmLabel = 'Confirm', danger = false
 
 /* ---------- Engine status ---------- */
 let previousPhase = 'starting';
+let hasManagedVm = true;
+function syncVmButtons() {
+  const showOverview = document.body.dataset.phase === 'error' && !hasManagedVm;
+  $('overview-install-vm').hidden = !showOverview;
+  $('open-resources').classList.toggle('primary', !showOverview);
+  $('vm-install-row').hidden = hasManagedVm;
+}
 async function update() {
   if (polling) return;
   polling = true;
@@ -1241,6 +1235,10 @@ async function update() {
     if (snapshot.phase === 'ready' && previousPhase !== 'ready' && PAGES[app.view]?.tab) {
       loadTab({force: true});
     }
+    if (snapshot.phase === 'error' && previousPhase !== 'error') {
+      integrations();
+    }
+    syncVmButtons();
     previousPhase = snapshot.phase;
   } catch (error) {
     document.body.dataset.phase = 'error';
@@ -1270,6 +1268,8 @@ async function integrations() {
   try {
     const state = await invoke('integration_status');
     activeDistro = state.distro;
+    hasManagedVm = state.distros.some(name => name.toLowerCase() === 'docklet');
+    syncVmButtons();
     if (state.distros.length) {
       distroSelect.setOptions(state.distros.map(name => ({value: name, label: name})), state.distro);
       distroSelect.disabled = false;
@@ -1296,6 +1296,31 @@ async function integrations() {
     $('startup-message').textContent = String(error);
   }
 }
+
+async function runInstallVm() {
+  const ok = await confirmAction({
+    title: 'Install Docklet VM',
+    message: 'Download the minimal Debian + Docker Engine image (~150 MB) and import it into WSL 2 as “docklet”?',
+    confirmLabel: 'Install',
+  });
+  if (!ok) return;
+  $('install-vm').disabled = true;
+  $('overview-install-vm').disabled = true;
+  $('distro-message').textContent = 'Downloading and importing Docklet VM…';
+  try {
+    const msg = await invoke('install_vm');
+    $('distro-message').textContent = msg;
+    await integrations();
+    await update();
+  } catch (error) {
+    $('distro-message').textContent = String(error);
+  } finally {
+    $('install-vm').disabled = false;
+    $('overview-install-vm').disabled = false;
+  }
+}
+$('install-vm').onclick = runInstallVm;
+$('overview-install-vm').onclick = runInstallVm;
 
 $('save-distro').onclick = async () => {
   const distro = distroSelect.value;
