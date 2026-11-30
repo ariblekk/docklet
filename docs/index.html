@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docklet — Lightweight Docker Engine for Windows</title>
+<meta name="description" content="A lightweight, self-contained Windows tray app that runs a dedicated Debian + Docker Engine WSL 2 VM without Docker Desktop and without TCP ports.">
+<meta property="og:title" content="Docklet — Lightweight Docker Engine for Windows">
+<meta property="og:description" content="Dedicated Debian + Docker Engine WSL 2 VM, native Windows named pipe, bundled docker.exe shim, and zero WebView2 RAM when idle in the tray.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="overview.webp">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%2334d399'/%3E%3Cstop offset='55%25' stop-color='%2316a34a'/%3E%3Cstop offset='100%25' stop-color='%2315803d'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' transform='translate(20 113.72) scale(0.377075)' d='M1077.76,0c-75.81,0-137.27,61.46-137.27,137.27C940.48,61.46,879.02,0,803.21,0h-173.98v110.51c0,84.77,68.72,153.49,153.49,153.49h86.97v82.26h-84.37c-131.59,0-238.28-106.66-238.28-238.25V0H223.46C100.04,0,0,100.03,0,223.43v307.8c0,123.4,100.04,223.43,223.46,223.43h561.87c123.42,0,223.46-100.03,223.46-223.43v-267.23h89.46c84.77,0,153.49-68.72,153.49-153.49V0h-173.98Z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fafafa;
+    --surface: #ffffff;
+    --subtle: #f4f4f5;
+    --hover: #ececef;
+    --border: #e4e4e7;
+    --border-strong: #d4d4d8;
+    --ink: #09090b;
+    --ink-2: #3f3f46;
+    --muted: #71717a;
+    --green: #15803d;
+    --green-soft: #dcfce7;
+    --green-border: #bbf7d0;
+    --dot: #22c55e;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font: 15px/1.6 'Poppins', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; text-decoration: none; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: .86em;
+    background: var(--subtle);
+    border: 1px solid var(--border);
+    padding: 1px 6px;
+    border-radius: 6px;
+    color: var(--ink-2);
+  }
+  :focus-visible { outline: 2px solid rgba(24, 24, 27, .35); outline-offset: 2px; }
+
+  .wrap { max-width: 1020px; margin: 0 auto; padding: 0 24px; }
+
+  /* Nav */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(250, 250, 250, .86);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-inner {
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: -.015em;
+  }
+  .ver-badge {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    background: var(--subtle);
+    border: 1px solid var(--border);
+    padding: 1px 7px;
+    border-radius: 999px;
+  }
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    font-size: 13.5px;
+    color: var(--ink-2);
+  }
+  .nav-links a:hover { color: var(--ink); }
+
+  /* Buttons matching Docklet's Radix 3D raised aesthetic */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 16px;
+    font: 500 13.5px/1 'Poppins', 'Segoe UI', system-ui, sans-serif;
+    border-radius: 8px;
+    border: 1px solid #d4d4d8;
+    border-bottom-color: #b8b8c2;
+    background: linear-gradient(180deg, #ffffff 0%, #f2f2f5 100%);
+    color: var(--ink);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -1.5px 0 rgba(9, 9, 11, .06), 0 1px 2px rgba(9, 9, 11, .09);
+    cursor: pointer;
+    transition: background .12s ease, border-color .12s ease, transform .06s ease;
+  }
+  .btn:hover { background: linear-gradient(180deg, #ffffff 0%, #eaeaef 100%); border-color: #c4c4cc; }
+  .btn:active { transform: translateY(.5px); }
+  .btn.sm { height: 32px; padding: 0 12px; font-size: 12.5px; border-radius: 7px; }
+  .btn.primary {
+    background: linear-gradient(180deg, #323238 0%, #18181b 100%);
+    color: #fafafa;
+    border-color: #18181b;
+    border-bottom-color: #09090b;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -1.5px 0 rgba(0, 0, 0, .45), 0 1px 2.5px rgba(9, 9, 11, .26);
+  }
+  .btn.primary:hover { background: linear-gradient(180deg, #3c3c44 0%, #202025 100%); }
+
+  /* Hero */
+  .hero { padding: 68px 0 44px; text-align: center; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-2);
+    box-shadow: 0 1px 2px rgba(9, 9, 11, .04);
+    margin-bottom: 20px;
+  }
+  .pill-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dot); }
+  h1 {
+    margin: 0 auto 14px;
+    max-width: 720px;
+    font-size: clamp(32px, 5vw, 48px);
+    line-height: 1.14;
+    font-weight: 700;
+    letter-spacing: -.03em;
+  }
+  .lead {
+    margin: 0 auto 28px;
+    max-width: 600px;
+    font-size: 16px;
+    color: var(--muted);
+  }
+  .cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .meta-note { font-size: 12.5px; color: var(--muted); margin: 0; }
+
+  /* Preview frame */
+  .preview-wrap { margin-top: 40px; }
+  .seg {
+    display: inline-flex;
+    background: var(--subtle);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 3px;
+    gap: 3px;
+    margin-bottom: 16px;
+  }
+  .seg button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: 500 12.5px/1 'Poppins', 'Segoe UI', system-ui, sans-serif;
+    padding: 7px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background .12s ease, color .12s ease, box-shadow .12s ease;
+  }
+  .seg button:hover,
+  .seg button[aria-selected="true"] {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(9, 9, 11, .08);
+  }
+  .shot-frame {
+    max-width: 860px;
+    margin: 0 auto;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 10px;
+    box-shadow: 0 18px 44px -18px rgba(9, 9, 11, .18), 0 2px 6px rgba(9, 9, 11, .04);
+  }
+  .shot-frame img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+
+  /* Sections */
+  section { padding: 56px 0; }
+  .sec-head { margin-bottom: 28px; }
+  .sec-kicker {
+    font-size: 11.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--green);
+    margin: 0 0 6px;
+  }
+  h2 {
+    margin: 0 0 8px;
+    font-size: clamp(22px, 3vw, 28px);
+    line-height: 1.25;
+    letter-spacing: -.02em;
+  }
+  .sec-sub { margin: 0; color: var(--muted); max-width: 560px; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 1px 2px rgba(9, 9, 11, .03);
+  }
+  .card-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: var(--green-soft);
+    border: 1px solid var(--green-border);
+    color: var(--green);
+    display: grid;
+    place-items: center;
+    margin-bottom: 14px;
+  }
+  .card h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+  .card p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.55; }
+
+  /* Steps */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .step-num {
+    display: inline-grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+
+  /* Bottom CTA */
+  .cta-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 36px 28px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    box-shadow: 0 1px 2px rgba(9, 9, 11, .04);
+  }
+  .cta-box h2 { margin-bottom: 4px; }
+
+  /* Footer */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 26px 0 36px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .foot-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .foot-links { display: flex; gap: 18px; }
+  .foot-links a:hover { color: var(--ink); }
+
+  @media (max-width: 820px) {
+    .grid, .steps { grid-template-columns: 1fr; }
+    .nav-links a:not(.btn) { display: none; }
+    .hero { padding-top: 44px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav-inner">
+    <a class="brand" href="#">
+      <svg width="28" height="28" viewBox="0 0 512 512" fill="none" aria-hidden="true">
+        <defs><linearGradient id="dl-g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#34d399"/><stop offset="55%" stop-color="#16a34a"/><stop offset="100%" stop-color="#15803d"/></linearGradient></defs>
+        <path fill="url(#dl-g)" transform="translate(20 113.72) scale(0.377075)" d="M1077.76,0c-75.81,0-137.27,61.46-137.27,137.27C940.48,61.46,879.02,0,803.21,0h-173.98v110.51c0,84.77,68.72,153.49,153.49,153.49h86.97v82.26h-84.37c-131.59,0-238.28-106.66-238.28-238.25V0H223.46C100.04,0,0,100.03,0,223.43v307.8c0,123.4,100.04,223.43,223.46,223.43h561.87c123.42,0,223.46-100.03,223.46-223.43v-267.23h89.46c84.77,0,153.49-68.72,153.49-153.49V0h-173.98Z"/>
+      </svg>
+      <span>Docklet</span>
+      <span class="ver-badge" data-ver>v0.3.0</span>
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#features">Features</a>
+      <a href="#quickstart">Quick start</a>
+      <a href="https://github.com/ariblekk/docklet" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn primary sm" data-dl href="https://github.com/ariblekk/docklet/releases/latest">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <div class="pill">
+        <span class="pill-dot" aria-hidden="true"></span>
+        <span>Windows 10 / 11 x64 · Native WSL 2 · ~2.3 MB installer</span>
+      </div>
+      <h1>Lightweight Docker Engine for Windows</h1>
+      <p class="lead">
+        Run a dedicated Debian + Docker Engine WSL 2 VM from your system tray — no Docker Desktop, no exposed TCP ports, and zero WebView2 memory while idle.
+      </p>
+      <div class="cta-row">
+        <a class="btn primary" data-dl href="https://github.com/ariblekk/docklet/releases/latest">
+          <svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M228,144v64a12,12,0,0,1-12,12H40a12,12,0,0,1-12-12V144a12,12,0,0,1,24,0v52H204V144a12,12,0,0,1,24,0Zm-108.49,8.49a12,12,0,0,0,17,0l40-40a12,12,0,0,0-17-17L140,115V32a12,12,0,0,0-24,0v83L96.49,95.51a12,12,0,0,0-17,17Z"/></svg>
+          <span data-dl-label>Download for Windows</span>
+        </a>
+        <a class="btn" href="https://github.com/ariblekk/docklet" target="_blank" rel="noopener">
+          <svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M212.62,75.17A63.7,63.7,0,0,0,206.39,26,12,12,0,0,0,196,20a63.71,63.71,0,0,0-50,24H126A63.71,63.71,0,0,0,76,20a12,12,0,0,0-10.39,6,63.7,63.7,0,0,0-6.23,49.17A61.5,61.5,0,0,0,52,104v8a60.1,60.1,0,0,0,45.76,58.28A43.66,43.66,0,0,0,92,192v4H76a20,20,0,0,1-20-20,44.05,44.05,0,0,0-44-44,12,12,0,0,0,0,24,20,20,0,0,1,20,20,44.05,44.05,0,0,0,44,44H92v12a12,12,0,0,0,24,0V192a20,20,0,0,1,40,0v40a12,12,0,0,0,24,0V192a43.66,43.66,0,0,0-5.76-21.72A60.1,60.1,0,0,0,220,112v-8A61.5,61.5,0,0,0,212.62,75.17ZM196,112a36,36,0,0,1-36,36H112a36,36,0,0,1-36-36v-8a37.87,37.87,0,0,1,6.13-20.12,11.65,11.65,0,0,0,1.58-11.49,39.9,39.9,0,0,1-.4-27.72,39.87,39.87,0,0,1,26.41,17.8A12,12,0,0,0,119.82,68h32.35a12,12,0,0,0,10.11-5.53,39.84,39.84,0,0,1,26.41-17.8,39.9,39.9,0,0,1-.4,27.72,12,12,0,0,0,1.61,11.53A37.85,37.85,0,0,1,196,104Z"/></svg>
+          <span>View on GitHub</span>
+        </a>
+      </div>
+      <p class="meta-note">Open source · No Rust, Node.js, or Docker Desktop required</p>
+
+      <div class="preview-wrap">
+        <div class="seg" role="tablist" aria-label="App screenshots">
+          <button type="button" role="tab" aria-selected="true" data-shot="overview.webp" data-alt="Docklet Overview showing Docker ready on docklet-machine WSL 2">Overview</button>
+          <button type="button" role="tab" aria-selected="false" data-shot="images.webp" data-alt="Docklet Images Hub view with Docker Hub repositories and tag picker">Images &amp; Docker Hub</button>
+        </div>
+        <div class="shot-frame">
+          <img id="preview-img" src="overview.webp" alt="Docklet Overview showing Docker ready on docklet-machine WSL 2" width="840" height="580">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="sec-kicker">Features</p>
+        <h2>Everything you need to run Docker on Windows</h2>
+        <p class="sec-sub">Built in Rust and Tauri v2 to stay small, fast, and out of your way.</p>
+      </div>
+
+      <div class="grid">
+        <article class="card">
+          <div class="card-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor"><path d="M225.6,62.64l-88-48.17a19.91,19.91,0,0,0-19.2,0l-88,48.17A20,20,0,0,0,20,80.19v95.62a20,20,0,0,0,10.4,17.55l88,48.17a19.89,19.89,0,0,0,19.2,0l88-48.17A20,20,0,0,0,236,175.81V80.19A20,20,0,0,0,225.6,62.64ZM128,36.57,200,76,128,115.4,56,76ZM44,96.79l72,39.4v76.67L44,173.44Zm96,116.07V136.19l72-39.4v76.65Z"/></svg>
+          </div>
+          <h3>Dedicated WSL 2 VM</h3>
+          <p>Runs minimal <code>debian:bookworm-slim</code> with <code>systemd</code>, Docker CE, Buildx, and Compose v2 inside an isolated <code>docklet-machine</code> distro.</p>
+        </article>
+
+        <article class="card">
+          <div class="card-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor"><path d="M218.83,103.77l-80-75.48a1.14,1.14,0,0,1-.11-.11,16,16,0,0,0-21.53,0l-.11.11L37.17,103.77A16,16,0,0,0,32,115.55V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V115.55A16,16,0,0,0,218.83,103.77ZM200,200H56V115.55l72-67.92,72,67.92Z"/></svg>
+          </div>
+          <h3>Zero-RAM Tray Idle</h3>
+          <p>Closing the window tears down WebView2 completely (<code>0</code> browser processes in the tray) while keeping your containers running, plus automatic WSL memory reclaim.</p>
+        </article>
+
+        <article class="card">
+          <div class="card-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor"><path d="M240,128a15.85,15.85,0,0,1-10.48,15l-63.81,23.2-23.2,63.81a16,16,0,0,1-30,0l-23.2-63.81L25.48,143a16,16,0,0,1,0-30l63.81-23.2,23.2-63.81a16,16,0,0,1,30,0l23.2,63.81L229.52,113A15.85,15.85,0,0,1,240,128Z"/></svg>
+          </div>
+          <h3>Native Named Pipe</h3>
+          <p>Exposes <code>\\.\pipe\docker_engine</code> directly over Windows overlapped I/O — VS Code, Testcontainers, and Windows tools work out of the box without TCP ports.</p>
+        </article>
+
+        <article class="card">
+          <div class="card-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,160H40V56H216V200ZM72.48,96.48a12,12,0,0,1,17,0l24,24a12,12,0,0,1,0,17l-24,24a12,12,0,0,1-17-17L88,129,72.48,113.45A12,12,0,0,1,72.48,96.48ZM128,156h48a12,12,0,0,1,0,24H128a12,12,0,0,1,0-24Z"/></svg>
+          </div>
+          <h3>Bundled <code>docker.exe</code> Shim</h3>
+          <p>Adds <code>docker</code> to your User <code>PATH</code> and automatically translates Windows bind-mount paths (<code>C:\app:/app</code>) to <code>/mnt/c/...</code> while preserving env vars and named volumes.</p>
+        </article>
+
+        <article class="card">
+          <div class="card-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor"><path d="M232.4,114.49,88.32,26.35a16,16,0,0,0-16.2-.3A15.86,15.86,0,0,0,64,39.87V216.13A15.94,15.94,0,0,0,80,232a16.07,16.07,0,0,0,8.36-2.35L232.4,141.51a15.81,15.81,0,0,0,0-27ZM88,202.31V53.69L209.42,128Z"/></svg>
+          </div>
+          <h3>Containers, Logs &amp; Shell</h3>
+          <p>Start, stop, restart, inspect, tail logs, click published port chips to open <code>localhost</code>, or launch an interactive shell in Windows Terminal with one click.</p>
+        </article>
+
+        <article class="card">
+          <div class="card-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor"><path d="M236.78,125.19a12,12,0,0,0-4.9-5.85L134.11,60.68a12,12,0,0,0-12.22,0L24.12,119.34a12,12,0,0,0,0,20.57l97.77,58.66a12,12,0,0,0,12.22,0l97.77-58.66A12,12,0,0,0,236.78,125.19ZM128,174.12,51.14,128,128,81.88,204.86,128Z"/></svg>
+          </div>
+          <h3>Local &amp; Docker Hub</h3>
+          <p>Sign in once to browse your public and private Docker Hub repositories, search public images, pick tags with arch/size details, and pull with live layer progress.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="quickstart">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="sec-kicker">Quick start</p>
+        <h2>Up and running in 3 steps</h2>
+        <p class="sec-sub">One guided installer — no manual Linux setup or config files needed.</p>
+      </div>
+
+      <div class="steps">
+        <div class="card">
+          <span class="step-num">1</span>
+          <h3>Run the installer</h3>
+          <p>Download <code>Docklet_x64-setup.exe</code> from GitHub Releases and install it for your Windows user account.</p>
+        </div>
+        <div class="card">
+          <span class="step-num">2</span>
+          <h3>Initialize Docklet VM</h3>
+          <p>Launch Docklet, click <strong>Enable WSL 2</strong> if needed, then click <strong>Install Docklet VM</strong> to import the ~150 MB Debian + Docker image.</p>
+        </div>
+        <div class="card">
+          <span class="step-num">3</span>
+          <h3>Use <code>docker</code> everywhere</h3>
+          <p>Open PowerShell, CMD, Git Bash, or VS Code and run <code>docker ps</code>, <code>docker compose up -d</code>, or <code>docker buildx</code>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section style="padding-top: 12px;">
+    <div class="wrap">
+      <div class="cta-box">
+        <div>
+          <h2>Ready to try Docklet?</h2>
+          <p class="sec-sub">Free and open source for Windows 10 &amp; 11 (x64).</p>
+        </div>
+        <div class="cta-row" style="margin: 0;">
+          <a class="btn primary" data-dl href="https://github.com/ariblekk/docklet/releases/latest">Download Latest Release</a>
+          <a class="btn" href="https://github.com/ariblekk/docklet/blob/main/changelogs.md" target="_blank" rel="noopener">Changelog</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot-inner">
+    <span>Built by <a href="https://github.com/ariblekk" target="_blank" rel="noopener" style="font-weight:500;color:var(--ink-2)">Ari Haryanto (@ariblekk)</a></span>
+    <div class="foot-links">
+      <a href="https://github.com/ariblekk/docklet" target="_blank" rel="noopener">Repository</a>
+      <a href="https://github.com/ariblekk/docklet/releases" target="_blank" rel="noopener">Releases</a>
+      <a href="https://github.com/ariblekk/docklet/issues" target="_blank" rel="noopener">Issues</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // Screenshot tab switcher
+  const img = document.getElementById('preview-img');
+  document.querySelectorAll('.seg button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-selected', String(b === btn)));
+      img.src = btn.dataset.shot;
+      img.alt = btn.dataset.alt;
+    });
+  });
+
+  // ponytail: best-effort GitHub Releases API lookup to wire direct .exe asset URL; falls back to /releases/latest on rate limit or offline
+  fetch('https://api.github.com/repos/ariblekk/docklet/releases/latest')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((rel) => {
+      if (!rel || !rel.tag_name) return;
+      document.querySelectorAll('[data-ver]').forEach((el) => { el.textContent = rel.tag_name; });
+      const exe = (rel.assets || []).find((a) => /\.exe$/i.test(a.name));
+      if (!exe) return;
+      document.querySelectorAll('[data-dl]').forEach((a) => { a.href = exe.browser_download_url; });
+      const label = document.querySelector('[data-dl-label]');
+      if (label) label.textContent = `Download ${rel.tag_name} for Windows`;
+    })
+    .catch(() => {});
+</script>
+</body>
+</html>

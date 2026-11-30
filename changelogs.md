@@ -4,6 +4,22 @@ All notable changes to Docklet are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-11-30
+
+### Added
+
+- **Docker Hub tag picker & local status badges**:
+  - Replaced the row-level Hub Pull button with a three-dots (`•••`) menu icon (showing a live spinner/percentage badge while pulling) so opening the tag dialog is unambiguous.
+  - Redesigned the tag dialog around a shadcn-styled select dropdown popover (with a `Custom tag…` option) showing supported architectures (`amd64`, `arm64`, filtering out OCI `unknown` attestation manifests) and compressed size for the selected tag, with **Cancel** and **Pull** buttons in the dialog footer.
+  - Added **Pulled** badges on both Hub repository rows and selected tags when the image is already present locally, updating automatically right after a pull completes.
+
+- **GitHub Pages landing page (`docs/index.html`)**: Single-file static landing page with interactive screenshot preview and direct latest-release download link.
+
+### Changed
+
+- **App, tray, sidebar & NSIS branding**: Replaced the boxed cube icon with a full-bleed emerald Docklet whale silhouette (`icons/icon.svg`, `icons/icon.png`, `icons/32x32.png`, `icons/icon.ico`, sidebar `.brand-mark`), and added matching NSIS uninstaller icon (`uninstallerIcon`), header bitmap (`icons/nsis-header.bmp`), and installer sidebar bitmap (`icons/nsis-sidebar.bmp`).
+- **Settings Docker Hub card layout**: Moved the **Sign in** button into the right-aligned `.card-footer` (matching **Sign out** and **Reset VM**) while keeping Enter-to-submit via native `form="hub-form"`.
+
 ## [0.2.0] - 2026-11-30
 
 ### Added

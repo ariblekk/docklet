@@ -1,8 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
-  <rect x="12" y="12" width="232" height="232" rx="54" fill="#232a25"/>
-  <rect x="14" y="14" width="228" height="228" rx="52" stroke="#39463d" stroke-width="4"/>
-  <polygon points="128,52 194,90 128,128 62,90" fill="#5ca973"/>
-  <polygon points="62,90 128,128 128,204 62,166" fill="#f2f3ee"/>
-  <polygon points="194,90 128,128 128,204 194,166" fill="#b4bfb0"/>
-  <path d="M62 90 128 128 194 90M128 128v76" stroke="#232a25" stroke-width="5" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="docklet-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="55%" stop-color="#16a34a"/>
+      <stop offset="100%" stop-color="#15803d"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#docklet-grad)" transform="translate(20 113.72) scale(0.377075)" d="M1077.76,0c-75.81,0-137.27,61.46-137.27,137.27C940.48,61.46,879.02,0,803.21,0h-173.98v110.51c0,84.77,68.72,153.49,153.49,153.49h86.97v82.26h-84.37c-131.59,0-238.28-106.66-238.28-238.25V0H223.46C100.04,0,0,100.03,0,223.43v307.8c0,123.4,100.04,223.43,223.46,223.43h561.87c123.42,0,223.46-100.03,223.46-223.43v-267.23h89.46c84.77,0,153.49-68.72,153.49-153.49V0h-173.98Z"/>
 </svg>

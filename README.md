@@ -10,7 +10,7 @@ A lightweight, self-contained Windows tray app that runs a dedicated Debian + Do
 
 No Rust, Node.js, or Docker Desktop is required for end users:
 
-1. Download **`Docklet_0.2.0_x64-setup.exe`** from the [Releases](https://github.com/ariblekk/docklet/releases) page and run it.
+1. Download **`Docklet_0.3.0_x64-setup.exe`** from the [Releases](https://github.com/ariblekk/docklet/releases) page and run it.
 2. Launch **Docklet**:
    - If WSL 2 is not enabled yet, click **Enable WSL 2** (approves Windows' elevated `wsl --install --no-distribution`; restart Windows if prompted).
    - Click **Install Docklet VM** to download the minimal Debian + Docker Engine image (~150 MB) and import it as `docklet-machine` with live progress.
@@ -58,6 +58,6 @@ cargo build
 cargo tauri build --bundles nsis --ci
 ```
 
-Installer output: `target\release\bundle\nsis\Docklet_0.2.0_x64-setup.exe`.
+Installer output: `target\release\bundle\nsis\Docklet_0.3.0_x64-setup.exe`.
 
-Pushing a version tag (e.g. `git tag v0.2.0 && git push --tags`) automatically builds and publishes both the Windows NSIS installer (`.github/workflows/release.yml`) and the Debian rootfs archive (`.github/workflows/rootfs.yml`) to GitHub Releases.
+Pushing a version tag (e.g. `git tag v0.3.0 && git push --tags`) automatically builds and publishes both the Windows NSIS installer (`.github/workflows/release.yml`) and the Debian rootfs archive (`.github/workflows/rootfs.yml`) to GitHub Releases.

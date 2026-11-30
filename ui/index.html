@@ -161,10 +161,6 @@
     flex-shrink: 0;
     display: grid;
     place-items: center;
-    border-radius: 8px;
-    background: linear-gradient(180deg, #323238 0%, #18181b 100%);
-    color: #fafafa;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 1px 2px rgba(9, 9, 11, .22);
   }
   .brand-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .brand { font-size: 13.5px; font-weight: 600; letter-spacing: -.015em; }
@@ -378,7 +374,20 @@
   .quick-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 6px; }
   .quick-chip { height: 24px; padding: 0 9px; font-size: 11px; font-weight: 500; border-radius: 99px; box-shadow: none; }
   .hub-stars { font-size: 10.5px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; flex-shrink: 0; }
-  .pull-btn { height: 26px; padding: 0 9px; font-size: 11.5px; gap: 5px; }
+  .pull-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 99px;
+    background: var(--subtle);
+    border: 1px solid var(--border);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
   .spinner {
     width: 11px;
     height: 11px;
@@ -645,6 +654,7 @@
     overflow: hidden;
   }
   dialog.dialog.wide { width: min(720px, calc(100vw - 32px)); }
+  #tag-dialog { width: min(420px, calc(100vw - 32px)); overflow: visible; }
   dialog.dialog[open] { animation: dialog-in .14s cubic-bezier(.16, 1, .3, 1); }
   dialog.dialog::backdrop {
     background: rgba(9, 9, 11, .4);
@@ -655,19 +665,108 @@
   .dialog-panel p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
   .dialog-panel strong { color: var(--ink); font-weight: 600; }
   .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
-  .tag-list { display: flex; flex-direction: column; gap: 3px; max-height: 220px; overflow-y: auto; margin-top: 2px; }
-  .tag-opt {
-    justify-content: space-between;
+  .shadcn-select { position: relative; }
+  .shadcn-select[hidden], .tag-meta[hidden], #tag-custom-input[hidden] { display: none; }
+  .select-trigger {
     width: 100%;
-    height: 30px;
+    height: 32px;
     padding: 0 10px;
+    justify-content: space-between;
+    gap: 8px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-xs);
+    font-weight: 400;
+  }
+  .select-trigger:hover:not(:disabled) { background: var(--surface); border-color: #d4d4d8; }
+  .select-trigger:focus-visible, .select-trigger[aria-expanded="true"] {
+    outline: none;
+    border-color: #a1a1aa;
+    box-shadow: 0 0 0 3px rgba(24, 24, 27, .07);
+  }
+  .select-trigger-value {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
     font-family: Consolas, ui-monospace, monospace;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 500;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .select-trigger-value.is-custom { font-family: var(--font); font-weight: 400; color: var(--muted); }
+  .select-trigger-right { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; color: var(--muted); }
+  .select-trigger-size { font-size: 11px; font-variant-numeric: tabular-nums; }
+  .select-caret { transition: transform .14s ease; }
+  .select-trigger[aria-expanded="true"] .select-caret { transform: rotate(180deg); }
+  .select-popover {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 30;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px;
+    max-height: 204px;
+    overflow-y: auto;
+    box-shadow: 0 10px 26px -6px rgba(9, 9, 11, .16), 0 2px 6px -1px rgba(9, 9, 11, .06);
+    animation: popover-in .11s cubic-bezier(.16, 1, .3, 1);
+  }
+  .select-popover[hidden] { display: none; }
+  .select-popover::-webkit-scrollbar { width: 6px; }
+  .select-popover::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 99px; }
+  .select-popover::-webkit-scrollbar-track { background: transparent; }
+  .select-opt {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-height: 28px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 400;
+    text-align: left;
+  }
+  .select-opt:hover:not(:disabled), .select-opt:focus-visible {
+    outline: none;
+    background: var(--hover);
+    border-color: transparent;
     box-shadow: none;
   }
-  .tag-custom { display: flex; gap: 6px; margin-top: 4px; }
-  .tag-custom .input { flex: 1; min-width: 0; }
+  .select-opt-left { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  .select-opt-name { font-family: Consolas, ui-monospace, monospace; font-size: 11.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .select-opt.is-custom .select-opt-name { font-family: var(--font); font-weight: 400; color: var(--ink-2); }
+  .select-opt-right { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .select-check { width: 13px; height: 13px; color: var(--ink); opacity: 0; flex-shrink: 0; }
+  .select-opt[aria-selected="true"] .select-check { opacity: 1; }
+  .select-sep { height: 1px; background: var(--border); margin: 4px 2px; }
+  @keyframes popover-in {
+    from { opacity: 0; transform: translateY(-3px) scale(.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .tag-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 11.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .item.hub-clickable { cursor: pointer; }
   .dialog-actions #dialog-confirm { order: 2; }
   .dialog-actions button[value="cancel"], .dialog-actions #logs-close { order: 1; }
   .logs-panel { padding: 14px 16px 16px; }
@@ -682,7 +781,10 @@
 <div class="sidebar">
   <div class="brand-row">
     <div class="brand-mark" aria-hidden="true">
-      <svg width="17" height="17" viewBox="0 0 256 256" fill="currentColor"><path d="M225.6,62.64l-88-48.17a19.91,19.91,0,0,0-19.2,0l-88,48.17A20,20,0,0,0,20,80.19v95.62a20,20,0,0,0,10.4,17.55l88,48.17a19.89,19.89,0,0,0,19.2,0l88-48.17A20,20,0,0,0,236,175.81V80.19A20,20,0,0,0,225.6,62.64ZM128,36.57,200,76,128,115.4,56,76ZM44,96.79l72,39.4v76.67L44,173.44Zm96,116.07V136.19l72-39.4v76.65Z"/></svg>
+      <svg width="28" height="28" viewBox="0 0 512 512" fill="none">
+        <defs><linearGradient id="brand-grad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#34d399"/><stop offset="55%" stop-color="#16a34a"/><stop offset="100%" stop-color="#15803d"/></linearGradient></defs>
+        <path fill="url(#brand-grad)" transform="translate(20 113.72) scale(0.377075)" d="M1077.76,0c-75.81,0-137.27,61.46-137.27,137.27C940.48,61.46,879.02,0,803.21,0h-173.98v110.51c0,84.77,68.72,153.49,153.49,153.49h86.97v82.26h-84.37c-131.59,0-238.28-106.66-238.28-238.25V0H223.46C100.04,0,0,100.03,0,223.43v307.8c0,123.4,100.04,223.43,223.46,223.43h561.87c123.42,0,223.46-100.03,223.46-223.43v-267.23h89.46c84.77,0,153.49-68.72,153.49-153.49V0h-173.98Z"/>
+      </svg>
     </div>
     <div class="brand-copy">
       <span class="brand">Docklet</span>
@@ -847,9 +949,6 @@
             <input id="hub-user" class="input" type="text" placeholder="Username or email" autocomplete="username" required>
             <input id="hub-pass" class="input" type="password" placeholder="Password or Access Token (PAT)" autocomplete="current-password" required>
           </div>
-          <div class="row">
-            <button id="hub-login" type="submit" class="primary">Sign in</button>
-          </div>
         </form>
         <div id="hub-profile" class="hub-profile" hidden>
           <div id="hub-avatar" class="hub-avatar" aria-hidden="true"></div>
@@ -859,8 +958,9 @@
           </div>
         </div>
         <p id="hub-message" class="feedback" role="status"></p>
-        <div id="hub-footer" class="card-footer" hidden>
-          <button id="hub-logout" type="button">Sign out</button>
+        <div id="hub-footer" class="card-footer">
+          <button id="hub-login" type="submit" form="hub-form" class="primary">Sign in</button>
+          <button id="hub-logout" type="button" hidden>Sign out</button>
         </div>
       </div>
 
@@ -876,7 +976,7 @@
       </div>
 
       <footer class="settings-footer" aria-label="About Docklet">
-        <span><strong>Docklet</strong> <span id="app-version">v0.2.0</span></span>
+        <span><strong>Docklet</strong> <span id="app-version">v0.3.0</span></span>
         <span class="settings-footer-dev">
           <span>Ari Haryanto (@ariblekk)</span>
           <span aria-hidden="true">·</span>
@@ -899,18 +999,26 @@
 </dialog>
 
 <dialog id="tag-dialog" class="dialog" aria-labelledby="tag-title">
-  <div class="dialog-panel">
+  <form id="tag-form" class="dialog-panel">
     <h3 id="tag-title">Select tag</h3>
     <p id="tag-desc"></p>
-    <div id="tag-list" class="tag-list"></div>
-    <form id="tag-custom-form" class="tag-custom">
-      <input id="tag-custom-input" class="input" type="text" placeholder="Custom tag (e.g. latest, v1.0)…" aria-label="Custom tag">
-      <button type="submit" class="primary">Pull</button>
-    </form>
+    <div id="tag-select-wrap" class="shadcn-select">
+      <button id="tag-select-trigger" type="button" class="select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="tag-select-menu">
+        <span id="tag-select-value" class="select-trigger-value"></span>
+        <span class="select-trigger-right">
+          <span id="tag-select-size" class="select-trigger-size"></span>
+          <svg class="select-caret" width="12" height="12" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z"/></svg>
+        </span>
+      </button>
+      <div id="tag-select-menu" class="select-popover" role="listbox" aria-label="Tag" hidden></div>
+    </div>
+    <input id="tag-custom-input" class="input" type="text" placeholder="Enter tag (e.g. latest, v1.0)…" aria-label="Custom tag" hidden>
+    <div id="tag-meta" class="tag-meta" hidden></div>
     <div class="dialog-actions">
       <button id="tag-cancel" type="button">Cancel</button>
+      <button id="tag-pull-submit" type="submit" class="primary">Pull</button>
     </div>
-  </div>
+  </form>
 </dialog>
 
 <dialog id="logs-dialog" class="dialog wide" aria-labelledby="logs-title">
@@ -1051,6 +1159,8 @@ const ICONS = {
   box: '<path d="M225.6,62.64l-88-48.17a19.91,19.91,0,0,0-19.2,0l-88,48.17A20,20,0,0,0,20,80.19v95.62a20,20,0,0,0,10.4,17.55l88,48.17a19.89,19.89,0,0,0,19.2,0l88-48.17A20,20,0,0,0,236,175.81V80.19A20,20,0,0,0,225.6,62.64ZM128,36.57,200,76,178.57,87.73l-72-39.42Zm0,78.83L56,76,81.56,62l72,39.41ZM44,96.79l72,39.4v76.67L44,173.44Zm96,116.07V136.19l24-13.13V152a12,12,0,0,0,24,0V109.92l24-13.13v76.65Z"/>',
   arrowUpRight: '<path d="M204,64V168a12,12,0,0,1-24,0V93L72.49,200.49a12,12,0,0,1-17-17L163,76H88a12,12,0,0,1,0-24H192A12,12,0,0,1,204,64Z"/>',
   download: '<path d="M228,144v64a12,12,0,0,1-12,12H40a12,12,0,0,1-12-12V144a12,12,0,0,1,24,0v52H204V144a12,12,0,0,1,24,0Zm-108.49,8.49a12,12,0,0,0,17,0l40-40a12,12,0,0,0-17-17L140,115V32a12,12,0,0,0-24,0v83L96.49,95.51a12,12,0,0,0-17,17Z"/>',
+  dotsThree: '<path d="M144,128a16,16,0,1,1-16-16A16,16,0,0,1,144,128ZM60,112a16,16,0,1,0,16,16A16,16,0,0,0,60,112Zm136,0a16,16,0,1,0,16,16A16,16,0,0,0,196,112Z"/>',
+  check: '<path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/>',
 };
 function icon(name, size = 14) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -1386,8 +1496,38 @@ function formatCount(raw) {
   return String(n);
 }
 
-function hubRow(row) {
-  const item = el('div', 'item');
+function normalizeRepoName(repo) {
+  return (repo || '')
+    .trim()
+    .replace(/^docker\.io\//, '')
+    .replace(/^library\//, '');
+}
+
+function localImageSets() {
+  const repos = new Set();
+  const refs = new Set();
+  for (const img of cache.images.rows || []) {
+    if (!img.repository || img.repository === '<none>') continue;
+    const repo = normalizeRepoName(img.repository);
+    repos.add(repo);
+    if (img.tag && img.tag !== '<none>') refs.add(`${repo}:${img.tag}`);
+  }
+  return {repos, refs};
+}
+
+function formatBytes(bytes) {
+  const n = Number(bytes);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(2)} GB`;
+  if (n >= 1024 ** 2) return `${(n / 1024 ** 2).toFixed(1)} MB`;
+  if (n >= 1024) return `${(n / 1024).toFixed(0)} KB`;
+  return `${n} B`;
+}
+
+function hubRow(row, localRepos) {
+  const item = el('div', 'item hub-clickable');
+  item.title = 'Click to view tags and sizes';
+  item.onclick = () => pickTagAndPull(row.name, {alwaysOpen: true});
   const main = el('div', 'item-main');
   const title = itemTitle(row.name);
   if (row.official === 'true' || row.official === '[OK]') {
@@ -1400,6 +1540,9 @@ function hubRow(row) {
     badge.dataset.state = 'warn';
     title.append(badge);
   }
+  if (localRepos?.has(normalizeRepoName(row.name))) {
+    title.append(el('span', 'pill', 'Pulled'));
+  }
   const stars = formatCount(row.stars);
   if (stars) title.append(el('span', 'hub-stars', `★ ${stars}`));
   const pulls = formatCount(row.pulls);
@@ -1407,21 +1550,29 @@ function hubRow(row) {
   main.append(title, itemSub(subParts.join(' · ') || 'No description'));
 
   const actions = el('div', 'item-actions');
-  const btn = el('button', 'pull-btn');
-  btn.type = 'button';
-  btn.dataset.pullRepo = row.name;
   const active = hubState.pulling.get(row.name);
-  btn.disabled = !!active || document.body.dataset.phase !== 'ready';
   if (active) {
-    const label = active.mode === 'tags'
-      ? 'Loading…'
-      : (typeof active.percent === 'number' ? `${active.percent}%` : 'Pulling…');
-    btn.append(el('span', 'spinner'), el('span', 'pull-btn-label', label));
+    const status = el('span', 'pull-status');
+    status.dataset.pullRepo = row.name;
+    status.append(el('span', 'spinner'));
+    if (active.mode === 'pull') {
+      const label = typeof active.percent === 'number' ? `${active.percent}%` : 'Pulling…';
+      status.append(el('span', 'pull-btn-label', label));
+    }
+    actions.append(status);
   } else {
-    btn.append(icon('download', 12), el('span', 'pull-btn-label', 'Pull'));
+    const btn = el('button', 'icon-btn');
+    btn.type = 'button';
+    btn.title = 'Select tag';
+    btn.setAttribute('aria-label', `Select tag for ${row.name}`);
+    btn.disabled = document.body.dataset.phase !== 'ready';
+    btn.append(icon('dotsThree', 15));
+    btn.onclick = e => {
+      e.stopPropagation();
+      pickTagAndPull(row.name, {alwaysOpen: true});
+    };
+    actions.append(btn);
   }
-  btn.onclick = () => pickTagAndPull(row.name);
-  actions.append(btn);
   item.append(main, actions);
   return item;
 }
@@ -1502,8 +1653,9 @@ function renderHubResults() {
       list.append(emptyState('No results on Docker Hub', `No repositories matched “${hubState.query}”.`));
       return;
     }
+    const {repos: localRepos} = localImageSets();
     const group = el('div', 'list-group');
-    for (const row of hubState.rows) group.append(hubRow(row));
+    for (const row of hubState.rows) group.append(hubRow(row, localRepos));
     list.append(group);
     return;
   }
@@ -1515,8 +1667,9 @@ function renderHubResults() {
     if (hubState.myReposUser) {
       list.append(el('div', 'hub-section-label', `Repositories · ${hubState.myReposUser}`));
     }
+    const {repos: localRepos} = localImageSets();
     const group = el('div', 'list-group');
-    for (const row of hubState.myRepos) group.append(hubRow(row));
+    for (const row of hubState.myRepos) group.append(hubRow(row, localRepos));
     list.append(group);
     return;
   }
@@ -1571,38 +1724,189 @@ async function searchHub(rawQuery) {
 }
 
 const tagDialog = $('tag-dialog');
+const CUSTOM_TAG_VALUE = '__custom__';
 let tagDialogRepo = '';
-tagDialog.addEventListener('click', e => { if (e.target === tagDialog) tagDialog.close(); });
-$('tag-cancel').onclick = () => tagDialog.close();
-$('tag-custom-form').onsubmit = e => {
+let tagDialogMap = new Map();
+let tagDialogValue = '';
+
+function setTagMenuOpen(open) {
+  const menu = $('tag-select-menu');
+  const trigger = $('tag-select-trigger');
+  menu.hidden = !open;
+  trigger.setAttribute('aria-expanded', String(open));
+  if (open) {
+    const active = menu.querySelector('.select-opt[aria-selected="true"]') || menu.querySelector('.select-opt');
+    active?.scrollIntoView({block: 'nearest'});
+  }
+}
+
+tagDialog.addEventListener('click', e => {
+  if (e.target === tagDialog) {
+    setTagMenuOpen(false);
+    tagDialog.close();
+    return;
+  }
+  if (!$('tag-select-menu').hidden && !$('tag-select-wrap').contains(e.target)) {
+    setTagMenuOpen(false);
+  }
+});
+tagDialog.addEventListener('cancel', e => {
+  if (!$('tag-select-menu').hidden) {
+    e.preventDefault();
+    setTagMenuOpen(false);
+    $('tag-select-trigger').focus();
+  }
+});
+$('tag-cancel').onclick = () => {
+  setTagMenuOpen(false);
+  tagDialog.close();
+};
+$('tag-select-trigger').onclick = () => setTagMenuOpen($('tag-select-menu').hidden);
+$('tag-select-trigger').onkeydown = e => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    setTagMenuOpen(true);
+    const opts = [...$('tag-select-menu').querySelectorAll('.select-opt')];
+    const idx = opts.findIndex(o => o.dataset.value === tagDialogValue);
+    const next = opts[(idx + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length];
+    next?.focus();
+  }
+};
+$('tag-select-menu').onkeydown = e => {
+  const opts = [...$('tag-select-menu').querySelectorAll('.select-opt')];
+  const idx = opts.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    opts[(idx + 1) % opts.length]?.focus();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    opts[(idx - 1 + opts.length) % opts.length]?.focus();
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    setTagMenuOpen(false);
+    $('tag-select-trigger').focus();
+  }
+};
+
+function selectTagValue(val) {
+  tagDialogValue = val;
+  setTagMenuOpen(false);
+  syncTagSelection();
+  if (val === CUSTOM_TAG_VALUE) $('tag-custom-input').focus();
+  else $('tag-select-trigger').focus();
+}
+
+function syncTagSelection() {
+  const wrap = $('tag-select-wrap');
+  const customInput = $('tag-custom-input');
+  const metaEl = $('tag-meta');
+  const useCustom = wrap.hidden || tagDialogValue === CUSTOM_TAG_VALUE;
+  customInput.hidden = !useCustom;
+  customInput.required = useCustom;
+
+  const valEl = $('tag-select-value');
+  const sizeEl = $('tag-select-size');
+  if (tagDialogValue === CUSTOM_TAG_VALUE) {
+    valEl.textContent = 'Custom tag…';
+    valEl.classList.add('is-custom');
+    sizeEl.textContent = '';
+  } else {
+    const tag = tagDialogMap.get(tagDialogValue);
+    valEl.textContent = tagDialogValue || 'Select a tag';
+    valEl.classList.remove('is-custom');
+    sizeEl.textContent = formatBytes(tag?.size);
+  }
+  $('tag-select-menu').querySelectorAll('.select-opt').forEach(opt => {
+    opt.setAttribute('aria-selected', String(opt.dataset.value === tagDialogValue));
+  });
+
+  if (useCustom) {
+    metaEl.hidden = true;
+    return;
+  }
+  const tag = tagDialogMap.get(tagDialogValue);
+  const {refs: localRefs} = localImageSets();
+  const isLocal = localRefs.has(`${normalizeRepoName(tagDialogRepo)}:${tagDialogValue}`);
+  const archs = Array.isArray(tag?.architectures) ? tag.architectures.slice(0, 4).join(', ') : '';
+  const size = formatBytes(tag?.size);
+  metaEl.replaceChildren();
+  if (isLocal) metaEl.append(el('span', 'pill', 'Pulled'));
+  const parts = [archs, size].filter(Boolean);
+  if (parts.length) metaEl.append(el('span', '', parts.join(' · ')));
+  metaEl.hidden = !metaEl.childNodes.length;
+}
+
+$('tag-form').onsubmit = e => {
   e.preventDefault();
-  const tag = $('tag-custom-input').value.trim();
-  if (!tag || !tagDialogRepo) return;
+  if (!tagDialogRepo) return;
+  const wrap = $('tag-select-wrap');
+  const tag = (wrap.hidden || tagDialogValue === CUSTOM_TAG_VALUE)
+    ? $('tag-custom-input').value.trim()
+    : tagDialogValue;
+  if (!tag) return;
   const repo = tagDialogRepo;
+  setTagMenuOpen(false);
   tagDialog.close();
   pullHubImage(`${repo}:${tag}`, repo);
 };
 
-function openTagDialog(repo, tags, note) {
-  tagDialogRepo = repo;
-  $('tag-title').textContent = repo;
-  $('tag-desc').textContent = note || 'Choose a tag to pull:';
-  $('tag-custom-input').value = tags.length ? '' : 'latest';
-  const list = $('tag-list');
-  list.replaceChildren();
-  for (const tag of tags) {
-    const opt = el('button', 'tag-opt', tag);
-    opt.type = 'button';
-    opt.onclick = () => {
-      tagDialog.close();
-      pullHubImage(`${repo}:${tag}`, repo);
-    };
-    list.append(opt);
-  }
-  tagDialog.showModal();
+function makeSelectOption(value, label, {size = '', pulled = false, custom = false} = {}) {
+  const opt = el('button', custom ? 'select-opt is-custom' : 'select-opt');
+  opt.type = 'button';
+  opt.setAttribute('role', 'option');
+  opt.dataset.value = value;
+  const left = el('span', 'select-opt-left');
+  left.append(el('span', 'select-opt-name', label));
+  if (pulled) left.append(el('span', 'pill', 'Pulled'));
+  const right = el('span', 'select-opt-right');
+  if (size) right.append(el('span', '', size));
+  const chk = icon('check', 13);
+  chk.classList.add('select-check');
+  right.append(chk);
+  opt.append(left, right);
+  opt.onclick = () => selectTagValue(value);
+  return opt;
 }
 
-async function pickTagAndPull(repo) {
+function openTagDialog(repo, tags, note) {
+  tagDialogRepo = repo;
+  tagDialogMap = new Map();
+  $('tag-title').textContent = repo;
+  $('tag-desc').textContent = note || 'Choose a tag to pull:';
+  const wrap = $('tag-select-wrap');
+  const menu = $('tag-select-menu');
+  const customInput = $('tag-custom-input');
+  menu.replaceChildren();
+  setTagMenuOpen(false);
+  if (tags.length) {
+    wrap.hidden = false;
+    customInput.value = '';
+    const {refs: localRefs} = localImageSets();
+    const normRepo = normalizeRepoName(repo);
+    for (const raw of tags) {
+      const tag = typeof raw === 'string' ? {name: raw, size: 0, architectures: []} : raw;
+      tagDialogMap.set(tag.name, tag);
+      menu.append(makeSelectOption(tag.name, tag.name, {
+        size: formatBytes(tag.size),
+        pulled: localRefs.has(`${normRepo}:${tag.name}`),
+      }));
+    }
+    menu.append(el('div', 'select-sep'));
+    menu.append(makeSelectOption(CUSTOM_TAG_VALUE, 'Custom tag…', {custom: true}));
+    tagDialogValue = tags[0].name ?? tags[0];
+  } else {
+    wrap.hidden = true;
+    tagDialogValue = CUSTOM_TAG_VALUE;
+    customInput.value = 'latest';
+  }
+  syncTagSelection();
+  tagDialog.showModal();
+  if (wrap.hidden) customInput.focus();
+  else $('tag-select-trigger').focus();
+}
+
+async function pickTagAndPull(repo, opts = {}) {
   if (document.body.dataset.phase !== 'ready') {
     setMessage('Docker is not ready.');
     return;
@@ -1625,8 +1929,9 @@ async function pickTagAndPull(repo) {
       setMessage(`No tags published yet in ${repo}.`);
       return;
     }
-    if (tags.length === 1) {
-      pullHubImage(`${repo}:${tags[0]}`, repo);
+    if (tags.length === 1 && !opts.alwaysOpen) {
+      const single = typeof tags[0] === 'string' ? tags[0] : tags[0].name;
+      pullHubImage(`${repo}:${single}`, repo);
       return;
     }
     setMessage('');
@@ -1657,7 +1962,7 @@ async function pullHubImage(image, baseRepo) {
     entry.stage = msg.stage || entry.stage;
     entry.percent = typeof msg.percent === 'number' ? msg.percent : entry.percent;
     renderHubPullBanner();
-    const labelEl = document.querySelector(`.pull-btn[data-pull-repo="${CSS.escape(key)}"] .pull-btn-label`);
+    const labelEl = document.querySelector(`[data-pull-repo="${CSS.escape(key)}"] .pull-btn-label`);
     if (labelEl && typeof entry.percent === 'number') {
       labelEl.textContent = `${entry.percent}%`;
     }
@@ -1665,6 +1970,12 @@ async function pullHubImage(image, baseRepo) {
   try {
     const summary = await invoke('docker_pull_image', {image: target, onProgress});
     cache.images.key = '';
+    try {
+      const freshImages = await invoke('docker_list_images');
+      cache.images.rows = freshImages;
+      cache.images.key = JSON.stringify(freshImages);
+      setCount('images', freshImages.length);
+    } catch {}
     setMessage(summary || `Pulled ${target}.`);
   } catch (error) {
     setMessage(String(error));
@@ -2069,7 +2380,8 @@ function syncHubControls() {
     pill.dataset.state = 'ok';
     $('hub-form').hidden = true;
     $('hub-profile').hidden = false;
-    $('hub-footer').hidden = false;
+    $('hub-login').hidden = true;
+    $('hub-logout').hidden = false;
     const avatar = $('hub-avatar');
     avatar.replaceChildren();
     if (view.avatarUrl) {
@@ -2089,7 +2401,8 @@ function syncHubControls() {
     pill.dataset.state = '';
     $('hub-form').hidden = false;
     $('hub-profile').hidden = true;
-    $('hub-footer').hidden = true;
+    $('hub-login').hidden = false;
+    $('hub-logout').hidden = true;
   }
   const disabled = hubBusy || !ready;
   $('hub-user').disabled = disabled;

@@ -629,14 +629,49 @@ fn split_hub_repo(repo: &str) -> Result<(String, String), String> {
     Ok((ns.to_string(), name.to_string()))
 }
 
-fn parse_hub_tags_json(val: &serde_json::Value) -> Vec<String> {
+#[derive(Serialize, Debug, PartialEq, Eq)]
+pub struct HubTagRow {
+    pub name: String,
+    pub size: u64,
+    pub architectures: Vec<String>,
+}
+
+fn parse_hub_tags_json(val: &serde_json::Value) -> Vec<HubTagRow> {
     let Some(items) = val.get("results").and_then(|v| v.as_array()) else {
         return Vec::new();
     };
     items
         .iter()
-        .filter_map(|item| non_empty_str(item, "name"))
-        .filter(|t| validate_ref(t, "tag").is_ok())
+        .filter_map(|item| {
+            let name = non_empty_str(item, "name")?;
+            if validate_ref(&name, "tag").is_err() {
+                return None;
+            }
+            let mut architectures = Vec::new();
+            let mut fallback_size = 0u64;
+            if let Some(images) = item.get("images").and_then(|v| v.as_array()) {
+                for img in images {
+                    if let Some(arch) = non_empty_str(img, "architecture") {
+                        if !arch.eq_ignore_ascii_case("unknown") && !architectures.contains(&arch) {
+                            architectures.push(arch);
+                        }
+                    }
+                    let img_size = img.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
+                    if img_size > 0
+                        && (fallback_size == 0
+                            || non_empty_str(img, "architecture").as_deref() == Some("amd64"))
+                    {
+                        fallback_size = img_size;
+                    }
+                }
+            }
+            let full_size = item.get("full_size").and_then(|v| v.as_u64()).unwrap_or(0);
+            Some(HubTagRow {
+                name,
+                size: if full_size > 0 { full_size } else { fallback_size },
+                architectures,
+            })
+        })
         .collect()
 }
 
@@ -653,7 +688,7 @@ fn hub_api_get_optional_auth(url: &str, token: Option<&str>) -> Result<serde_jso
 }
 
 #[tauri::command]
-pub async fn docker_hub_tags(repo: String) -> Result<Vec<String>, String> {
+pub async fn docker_hub_tags(repo: String) -> Result<Vec<HubTagRow>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let (ns, name) = split_hub_repo(&repo)?;
         let url = format!("https://hub.docker.com/v2/namespaces/{ns}/repositories/{name}/tags?page_size=25");
@@ -1032,9 +1067,34 @@ mod tests {
         assert_eq!(split_hub_repo("ariblekk/blexsy").unwrap(), ("ariblekk".into(), "blexsy".into()));
         assert!(split_hub_repo("ariblekk/blexsy:latest").is_err());
         let tags_json: serde_json::Value = serde_json::json!({
-            "results": [{"name": "v1.2.0"}, {"name": "dev"}]
+            "results": [
+                {
+                    "name": "v1.2.0",
+                    "full_size": 50_541_363,
+                    "images": [
+                        {"architecture": "amd64", "size": 50_541_363},
+                        {"architecture": "arm64", "size": 48_100_000},
+                        {"architecture": "unknown", "size": 512}
+                    ]
+                },
+                {"name": "dev", "images": [{"architecture": "amd64", "size": 12_345}]}
+            ]
         });
-        assert_eq!(parse_hub_tags_json(&tags_json), vec!["v1.2.0", "dev"]);
+        assert_eq!(
+            parse_hub_tags_json(&tags_json),
+            vec![
+                HubTagRow {
+                    name: "v1.2.0".into(),
+                    size: 50_541_363,
+                    architectures: vec!["amd64".into(), "arm64".into()],
+                },
+                HubTagRow {
+                    name: "dev".into(),
+                    size: 12_345,
+                    architectures: vec!["amd64".into()],
+                },
+            ]
+        );
 
         let mut tracker = PullTracker::new("nginx:alpine".into());
         assert_eq!(tracker.percent, None);
