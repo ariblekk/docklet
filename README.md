@@ -8,8 +8,6 @@ A lightweight, self-contained Windows tray app that runs a dedicated Debian + Do
 
 ## Installation (Windows 10 / 11 x64)
 
-No Rust, Node.js, or Docker Desktop is required for end users:
-
 1. Download **`Docklet_0.3.0_x64-setup.exe`** from the [Releases](https://github.com/ariblekk/docklet/releases) page and run it.
 2. Launch **Docklet**:
    - If WSL 2 is not enabled yet, click **Enable WSL 2** (approves Windows' elevated `wsl --install --no-distribution`; restart Windows if prompted).

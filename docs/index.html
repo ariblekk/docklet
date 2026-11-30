@@ -93,7 +93,7 @@
     font-size: 13.5px;
     color: var(--ink-2);
   }
-  .nav-links a:hover { color: var(--ink); }
+  .nav-links a:not(.btn):hover { color: var(--ink); }
 
   /* Buttons matching Docklet's Radix 3D raised aesthetic */
   .btn {
@@ -161,9 +161,7 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: 10px;
-    margin-bottom: 14px;
   }
-  .meta-note { font-size: 12.5px; color: var(--muted); margin: 0; }
 
   /* Preview frame */
   .preview-wrap { margin-top: 40px; }
@@ -354,7 +352,6 @@
           <span>View on GitHub</span>
         </a>
       </div>
-      <p class="meta-note">Open source · No Rust, Node.js, or Docker Desktop required</p>
 
       <div class="preview-wrap">
         <div class="seg" role="tablist" aria-label="App screenshots">
