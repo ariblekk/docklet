@@ -23,10 +23,19 @@ Prefer terminal-only? Install the standalone CLI (~390 KB, no GUI/WebView2) via 
 ```powershell
 irm https://ariblekk.github.io/docklet/install.ps1 | iex
 docklet install
+docklet start
 docker ps
 ```
 
-Available CLI commands: `docklet status`, `docklet install`, `docklet start`, `docklet stop`, `docklet reset`, `docklet enable-wsl`, `docklet shell`, `docklet version`.
+| Command | Description |
+| --- | --- |
+| `docklet status` | Check WSL 2, VM, Docker Engine version, and named pipe status |
+| `docklet install` | Download & import `docklet-machine`, then start the engine |
+| `docklet start` | Start `docklet-machine` and the `\\.\pipe\docker_engine` daemon (`--foreground` supported) |
+| `docklet stop` | Stop the CLI daemon and terminate `docklet-machine` (shuts down WSL VM if idle) |
+| `docklet shell` | Open an interactive Debian shell inside `docklet-machine` |
+| `docklet reset` | Delete and reinstall `docklet-machine` cleanly (`--yes` to skip prompt) |
+| `docklet enable-wsl` | Enable Windows WSL 2 via elevated UAC prompt |
 
 > **Note:** The installer is unsigned, so Windows SmartScreen may show a warning on first run. Before upgrading, quit the running Docklet instance from the system tray first.
 

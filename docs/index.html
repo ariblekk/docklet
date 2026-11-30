@@ -352,6 +352,25 @@
     color: #f4f4f5;
     font-size: inherit;
   }
+  .cmd-grid {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .cmd-item {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 14px;
+    font-size: 13px;
+  }
+  .cmd-item code { white-space: nowrap; font-weight: 500; color: var(--ink); }
+  .cmd-item span { color: var(--muted); text-align: right; }
 
   /* Bottom CTA */
   .cta-box {
@@ -386,7 +405,9 @@
   .foot-links a:hover { color: var(--ink); }
 
   @media (max-width: 820px) {
-    .grid, .steps { grid-template-columns: 1fr; }
+    .grid, .steps, .cmd-grid { grid-template-columns: 1fr; }
+    .cmd-item { flex-direction: column; gap: 4px; }
+    .cmd-item span { text-align: left; }
     .nav-links a:not(.btn) { display: none; }
     .hero { padding-top: 44px; }
   }
@@ -547,7 +568,17 @@
         </div>
         <pre><code id="cli-script">irm https://ariblekk.github.io/docklet/install.ps1 | iex
 docklet install
+docklet start
 docker ps</code></pre>
+      </div>
+
+      <div class="cmd-grid" aria-label="Docklet CLI commands">
+        <div class="cmd-item"><code>docklet status</code><span>Check WSL 2, VM, Docker Engine &amp; pipe</span></div>
+        <div class="cmd-item"><code>docklet start</code><span>Start VM &amp; <code>\\.\pipe\docker_engine</code> in background</span></div>
+        <div class="cmd-item"><code>docklet stop</code><span>Stop daemon &amp; shut down <code>docklet-machine</code></span></div>
+        <div class="cmd-item"><code>docklet shell</code><span>Open an interactive Debian shell in the VM</span></div>
+        <div class="cmd-item"><code>docklet reset</code><span>Delete and reinstall <code>docklet-machine</code> cleanly</span></div>
+        <div class="cmd-item"><code>docklet enable-wsl</code><span>Enable Windows WSL 2 (UAC prompt)</span></div>
       </div>
     </div>
   </section>
