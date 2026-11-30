@@ -162,45 +162,7 @@
     justify-content: center;
     gap: 10px;
   }
-  .cli-box {
-    margin: 18px auto 0;
-    max-width: 560px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 6px 6px 6px 14px;
-    box-shadow: 0 1px 2px rgba(9, 9, 11, .04);
-    text-align: left;
-  }
-  .cli-prompt { color: var(--green); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; font-weight: 600; user-select: none; }
-  .cli-cmd {
-    flex: 1;
-    min-width: 0;
-    overflow-x: auto;
-    white-space: nowrap;
-    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-    font-size: 12.5px;
-    color: var(--ink);
-    background: none;
-    border: 0;
-    padding: 0;
-  }
-  .cli-copy {
-    flex-shrink: 0;
-    height: 28px;
-    padding: 0 10px;
-    font: 500 12px/1 'Poppins', 'Segoe UI', system-ui, sans-serif;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    background: var(--subtle);
-    color: var(--ink-2);
-    cursor: pointer;
-    transition: background .12s ease, color .12s ease;
-  }
-  .cli-copy:hover { background: var(--hover); color: var(--ink); }
+  .hero-cli { max-width: 580px; margin: 22px auto 0; text-align: left; }
   .cli-hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 
   /* Preview frame */
@@ -456,10 +418,12 @@
         </a>
       </div>
 
-      <div class="cli-box" role="region" aria-label="PowerShell CLI installer">
-        <span class="cli-prompt" aria-hidden="true">PS&gt;</span>
-        <code id="cli-cmd" class="cli-cmd">irm https://ariblekk.github.io/docklet/install.ps1 | iex</code>
-        <button type="button" id="cli-copy" class="cli-copy">Copy</button>
+      <div class="code-card hero-cli" role="region" aria-label="PowerShell CLI installer">
+        <div class="code-head">
+          <span>PowerShell — Standalone CLI</span>
+          <button type="button" class="code-copy" data-copy-target="cli-cmd">Copy</button>
+        </div>
+        <pre><code id="cli-cmd">irm https://ariblekk.github.io/docklet/install.ps1 | iex</code></pre>
       </div>
       <p class="cli-hint">Prefer terminal-only? Install the standalone CLI — shares the same VM if you install the GUI later.</p>
 
@@ -612,19 +576,15 @@ docker ps</code></pre>
 
 <script>
   // Copy CLI install commands
-  const wireCopy = (btn, text) => {
-    if (!btn) return;
+  document.querySelectorAll('[data-copy-target]').forEach((btn) => {
+    const target = document.getElementById(btn.dataset.copyTarget);
+    if (!target) return;
     btn.addEventListener('click', () => {
-      navigator.clipboard?.writeText(text).then(() => {
+      navigator.clipboard?.writeText(target.textContent.trim()).then(() => {
         btn.textContent = 'Copied!';
         setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
       }).catch(() => {});
     });
-  };
-  wireCopy(document.getElementById('cli-copy'), document.getElementById('cli-cmd')?.textContent.trim() || '');
-  document.querySelectorAll('[data-copy-target]').forEach((btn) => {
-    const target = document.getElementById(btn.dataset.copyTarget);
-    wireCopy(btn, target?.textContent.trim() || '');
   });
 
   // Screenshot tab switcher
