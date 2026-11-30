@@ -98,6 +98,7 @@ Write-Host ''
 Write-Host 'Next steps:'
 Write-Host '  docklet install   # download & import docklet-machine (Debian + Docker WSL 2)'
 Write-Host '  docklet start     # start Docker Engine & \\.\pipe\docker_engine'
+Write-Host '  docklet help      # show all available commands'
 Write-Host '  docker ps'
 Write-Host ''
 Write-Host 'Tip: Installing the Docklet GUI later shares the exact same VM and bin folder with zero conflicts.' -ForegroundColor DarkGray
