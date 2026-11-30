@@ -12,6 +12,10 @@ path = "src/main.rs"
 name = "docker"
 path = "src/bin/docker.rs"
 
+[[bin]]
+name = "docklet-cli"
+path = "src/bin/docklet_cli.rs"
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

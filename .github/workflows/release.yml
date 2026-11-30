@@ -5,6 +5,7 @@ on:
   push:
     tags:
       - 'v*'
+      - '[0-9]*'
 
 permissions:
   contents: write
@@ -32,30 +33,46 @@ jobs:
       - name: Build NSIS installer
         run: cargo tauri build --bundles nsis --ci
 
-      - name: Generate SHA-256 checksum
+      - name: Build standalone CLI package
         shell: pwsh
         run: |
-          $exe = Get-ChildItem target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
-          if (-not $exe) { throw "NSIS installer not found." }
-          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $($exe.Name)" | Set-Content -Encoding ascii "$($exe.FullName).sha256"
+          cargo build --release --bin docklet-cli --bin docker
+          $ver = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
+          $stage = Join-Path $env:RUNNER_TEMP "docklet-cli-stage"
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          Copy-Item target/release/docklet-cli.exe (Join-Path $stage "docklet.exe") -Force
+          Copy-Item target/release/docker.exe (Join-Path $stage "docker.exe") -Force
+          $zipPath = "target/release/bundle/nsis/Docklet_${ver}_x64-cli.zip"
+          Compress-Archive -Path "$stage/*" -DestinationPath $zipPath -Force
+
+      - name: Generate SHA-256 checksums
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem target/release/bundle/nsis/*-setup.exe, target/release/bundle/nsis/*-cli.zip)
+          if ($files.Count -lt 2) { throw "Expected both NSIS installer and CLI zip." }
+          foreach ($f in $files) {
+            $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($f.Name)" | Set-Content -Encoding ascii "$($f.FullName).sha256"
+          }
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: docklet-windows-nsis
+          name: docklet-windows-release
           path: |
             target/release/bundle/nsis/*-setup.exe
             target/release/bundle/nsis/*-setup.exe.sha256
+            target/release/bundle/nsis/*-cli.zip
+            target/release/bundle/nsis/*-cli.zip.sha256
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
           $tag = $env:GITHUB_REF_NAME
-          $assets = @(Get-ChildItem target/release/bundle/nsis/*-setup.exe, target/release/bundle/nsis/*-setup.exe.sha256 | ForEach-Object { $_.FullName })
+          $assets = @(Get-ChildItem target/release/bundle/nsis/*-setup.exe, target/release/bundle/nsis/*-setup.exe.sha256, target/release/bundle/nsis/*-cli.zip, target/release/bundle/nsis/*-cli.zip.sha256 | ForEach-Object { $_.FullName })
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag @assets --clobber

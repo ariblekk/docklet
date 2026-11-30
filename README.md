@@ -8,11 +8,25 @@ A lightweight, self-contained Windows tray app that runs a dedicated Debian + Do
 
 ## Installation (Windows 10 / 11 x64)
 
+### GUI Installer (recommended)
+
 1. Download **`Docklet_0.3.0_x64-setup.exe`** from the [Releases](https://github.com/ariblekk/docklet/releases) page and run it.
 2. Launch **Docklet**:
    - If WSL 2 is not enabled yet, click **Enable WSL 2** (approves Windows' elevated `wsl --install --no-distribution`; restart Windows if prompted).
    - Click **Install Docklet VM** to download the minimal Debian + Docker Engine image (~150 MB) and import it as `docklet-machine` with live progress.
 3. Once status shows **Docker ready**, open any new terminal (PowerShell, CMD, Git Bash, or VS Code) and run `docker ps`, `docker compose up -d`, or `docker buildx`.
+
+### Standalone CLI (PowerShell)
+
+Prefer terminal-only? Install the standalone CLI (~390 KB, no GUI/WebView2) via PowerShell — it uses the exact same `docklet-machine` VM, `%LOCALAPPDATA%\Docklet\bin` folder, and `\\.\pipe\docker_engine` pipe, so installing the GUI later works seamlessly with zero conflicts:
+
+```powershell
+irm https://ariblekk.github.io/docklet/install.ps1 | iex
+docklet install
+docker ps
+```
+
+Available CLI commands: `docklet status`, `docklet install`, `docklet start`, `docklet stop`, `docklet reset`, `docklet enable-wsl`, `docklet shell`, `docklet version`.
 
 > **Note:** The installer is unsigned, so Windows SmartScreen may show a warning on first run. Before upgrading, quit the running Docklet instance from the system tray first.
 

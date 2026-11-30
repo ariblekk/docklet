@@ -989,7 +989,10 @@ fn quit_and_stop(app: &tauri::AppHandle) {
             let _operation = engine.operation.lock().unwrap();
             release_keeper(&engine);
             #[cfg(windows)]
-            if let Some(p) = engine.pipe.lock().unwrap().take() { p.stop(); }
+            {
+                pipe::signal_cli_daemon_stop();
+                if let Some(p) = engine.pipe.lock().unwrap().take() { p.stop(); }
+            }
             if matches!(running_state, Ok(false)) && matches!(any_distro_running_within(quick), Ok(false)) {
                 let _ = output_with_timeout(shutdown_wsl_vm(), Duration::from_secs(15));
             }
@@ -1011,6 +1014,8 @@ fn quit_and_stop(app: &tauri::AppHandle) {
         // Finish any startup/retry first so it can't restart WSL after termination.
         let _operation = engine.operation.lock().unwrap();
         release_keeper(&engine);
+        #[cfg(windows)]
+        pipe::signal_cli_daemon_stop();
         let result = output(terminate_distro(DISTRO)).and_then(|o| {
             if o.status.success() { Ok(()) } else {
                 Err(command_error(&o, "wsl --terminate returned an error."))
@@ -1122,7 +1127,12 @@ fn main() {
             std::thread::spawn(integration::ensure_docker_cli_on_path);
             #[cfg(windows)]
             {
-                *engine.pipe.lock().unwrap() = Some(pipe::start_docker_pipe(engine.clone()));
+                let pipe_engine = engine.clone();
+                // ponytail: spawns `wsl -d docklet-machine -e docker system dial-stdio` per connection (~30ms); switch to a persistent vsock/AF_UNIX mux if sub-millisecond RPC is ever needed.
+                *engine.pipe.lock().unwrap() = Some(pipe::PipeServer::start(pipe::DOCKER_PIPE_NAME, move || {
+                    if pipe_engine.stopping.load(Ordering::SeqCst) { return None; }
+                    Some(wsl(DISTRO, false, &["docker", "system", "dial-stdio"]))
+                }));
             }
             start_engine(engine.clone());
             monitor_engine(app.handle().clone(), engine, tray_status);

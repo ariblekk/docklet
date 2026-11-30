@@ -10,9 +10,9 @@ mod imp {
         Arc, Mutex,
     };
     use windows_sys::Win32::Foundation::{
-        CloseHandle, GetLastError, ERROR_ACCESS_DENIED, ERROR_BROKEN_PIPE, ERROR_IO_PENDING,
-        ERROR_NO_DATA, ERROR_OPERATION_ABORTED, ERROR_PIPE_CONNECTED, HANDLE, INVALID_HANDLE_VALUE,
-        WAIT_OBJECT_0,
+        CloseHandle, GetLastError, ERROR_ACCESS_DENIED, ERROR_ALREADY_EXISTS, ERROR_BROKEN_PIPE,
+        ERROR_IO_PENDING, ERROR_NO_DATA, ERROR_OPERATION_ABORTED, ERROR_PIPE_CONNECTED, HANDLE,
+        INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
     };
     use windows_sys::Win32::Storage::FileSystem::{
         ReadFile, WriteFile, FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED,
@@ -24,10 +24,13 @@ mod imp {
         PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
     };
     use windows_sys::Win32::System::Threading::{
-        CreateEventW, SetEvent, WaitForMultipleObjects, INFINITE,
+        CreateEventW, CreateMutexW, OpenEventW, ResetEvent, SetEvent, WaitForMultipleObjects,
+        WaitForSingleObject, EVENT_MODIFY_STATE, INFINITE,
     };
 
     pub const DOCKER_PIPE_NAME: &str = r"\\.\pipe\docker_engine";
+    const CLI_DAEMON_MUTEX: &str = r"Local\DockletCliDaemonLock";
+    const CLI_DAEMON_STOP_EVENT: &str = r"Local\DockletCliDaemonStop";
     const BUF_SIZE: usize = 64 * 1024;
 
     struct OwnedHandle(HANDLE);
@@ -292,15 +295,57 @@ mod imp {
         }
     }
 
-    /// Start the `\\.\pipe\docker_engine` forwarder for `docklet-machine`.
-    pub fn start_docker_pipe(engine: Arc<crate::Engine>) -> PipeServer {
-        // ponytail: spawns `wsl -d docklet-machine -e docker system dial-stdio` per connection (~30ms); switch to a persistent vsock/AF_UNIX mux if sub-millisecond RPC is ever needed.
-        PipeServer::start(DOCKER_PIPE_NAME, move || {
-            if engine.stopping.load(Ordering::SeqCst) {
+    /// Returns true if another process currently owns `pipe_name` (e.g. Docklet GUI, CLI daemon, or Docker Desktop).
+    #[allow(dead_code)]
+    pub fn is_pipe_owned(pipe_name: &str) -> bool {
+        matches!(create_pipe(&wide(pipe_name), true), Err(ERROR_ACCESS_DENIED))
+    }
+
+    /// Signals a running `docklet` CLI background daemon (if any) to stop cleanly.
+    #[allow(dead_code)]
+    pub fn signal_cli_daemon_stop() -> bool {
+        let name = wide(CLI_DAEMON_STOP_EVENT);
+        let h = unsafe { OpenEventW(EVENT_MODIFY_STATE, 0, name.as_ptr()) };
+        if h.is_null() {
+            return false;
+        }
+        let ok = unsafe { SetEvent(h) } != 0;
+        unsafe { CloseHandle(h) };
+        ok
+    }
+
+    /// Single-instance lock + stop event for the detached `docklet` CLI daemon.
+    #[allow(dead_code)]
+    pub struct CliDaemonSync {
+        _mutex: OwnedHandle,
+        stop_event: OwnedHandle,
+    }
+
+    #[allow(dead_code)]
+    impl CliDaemonSync {
+        pub fn acquire() -> Option<Self> {
+            let m_name = wide(CLI_DAEMON_MUTEX);
+            let m = unsafe { CreateMutexW(null(), 0, m_name.as_ptr()) };
+            if m.is_null() {
                 return None;
             }
-            Some(crate::wsl(crate::DISTRO, false, &["docker", "system", "dial-stdio"]))
-        })
+            if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+                unsafe { CloseHandle(m) };
+                return None;
+            }
+            let e_name = wide(CLI_DAEMON_STOP_EVENT);
+            let e = unsafe { CreateEventW(null(), 1, 0, e_name.as_ptr()) };
+            if e.is_null() {
+                unsafe { CloseHandle(m) };
+                return None;
+            }
+            unsafe { ResetEvent(e) };
+            Some(Self { _mutex: OwnedHandle(m), stop_event: OwnedHandle(e) })
+        }
+
+        pub fn wait_for_stop(&self) {
+            unsafe { WaitForSingleObject(self.stop_event.0, INFINITE) };
+        }
     }
 
     #[cfg(test)]
@@ -351,4 +396,7 @@ mod imp {
 }
 
 #[cfg(windows)]
-pub use imp::{start_docker_pipe, PipeServer};
+#[allow(unused_imports)]
+pub use imp::{
+    is_pipe_owned, signal_cli_daemon_stop, CliDaemonSync, PipeServer, DOCKER_PIPE_NAME,
+};

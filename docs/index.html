@@ -162,6 +162,46 @@
     justify-content: center;
     gap: 10px;
   }
+  .cli-box {
+    margin: 18px auto 0;
+    max-width: 560px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px 6px 6px 14px;
+    box-shadow: 0 1px 2px rgba(9, 9, 11, .04);
+    text-align: left;
+  }
+  .cli-prompt { color: var(--green); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; font-weight: 600; user-select: none; }
+  .cli-cmd {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    white-space: nowrap;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 12.5px;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    padding: 0;
+  }
+  .cli-copy {
+    flex-shrink: 0;
+    height: 28px;
+    padding: 0 10px;
+    font: 500 12px/1 'Poppins', 'Segoe UI', system-ui, sans-serif;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--subtle);
+    color: var(--ink-2);
+    cursor: pointer;
+    transition: background .12s ease, color .12s ease;
+  }
+  .cli-copy:hover { background: var(--hover); color: var(--ink); }
+  .cli-hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 
   /* Preview frame */
   .preview-wrap { margin-top: 40px; }
@@ -270,6 +310,48 @@
     font-weight: 600;
     margin-bottom: 12px;
   }
+  .code-card {
+    margin-top: 16px;
+    background: #18181b;
+    color: #fafafa;
+    border: 1px solid #27272a;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .code-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid #27272a;
+    font-size: 12px;
+    color: #a1a1aa;
+  }
+  .code-copy {
+    height: 26px;
+    padding: 0 10px;
+    font: 500 11.5px/1 'Poppins', 'Segoe UI', system-ui, sans-serif;
+    border-radius: 6px;
+    border: 1px solid #3f3f46;
+    background: #27272a;
+    color: #e4e4e7;
+    cursor: pointer;
+    transition: background .12s ease, color .12s ease;
+  }
+  .code-copy:hover { background: #3f3f46; color: #fff; }
+  .code-card pre {
+    margin: 0;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font: 13px/1.65 ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+  .code-card pre code {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: #f4f4f5;
+    font-size: inherit;
+  }
 
   /* Bottom CTA */
   .cta-box {
@@ -352,6 +434,13 @@
           <span>View on GitHub</span>
         </a>
       </div>
+
+      <div class="cli-box" role="region" aria-label="PowerShell CLI installer">
+        <span class="cli-prompt" aria-hidden="true">PS&gt;</span>
+        <code id="cli-cmd" class="cli-cmd">irm https://ariblekk.github.io/docklet/install.ps1 | iex</code>
+        <button type="button" id="cli-copy" class="cli-copy">Copy</button>
+      </div>
+      <p class="cli-hint">Prefer terminal-only? Install the standalone CLI — shares the same VM if you install the GUI later.</p>
 
       <div class="preview-wrap">
         <div class="seg" role="tablist" aria-label="App screenshots">
@@ -450,6 +539,16 @@
           <p>Open PowerShell, CMD, Git Bash, or VS Code and run <code>docker ps</code>, <code>docker compose up -d</code>, or <code>docker buildx</code>.</p>
         </div>
       </div>
+
+      <div class="code-card">
+        <div class="code-head">
+          <span>PowerShell — Standalone CLI</span>
+          <button type="button" class="code-copy" data-copy-target="cli-script">Copy</button>
+        </div>
+        <pre><code id="cli-script">irm https://ariblekk.github.io/docklet/install.ps1 | iex
+docklet install
+docker ps</code></pre>
+      </div>
     </div>
   </section>
 
@@ -481,6 +580,22 @@
 </footer>
 
 <script>
+  // Copy CLI install commands
+  const wireCopy = (btn, text) => {
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      navigator.clipboard?.writeText(text).then(() => {
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
+      }).catch(() => {});
+    });
+  };
+  wireCopy(document.getElementById('cli-copy'), document.getElementById('cli-cmd')?.textContent.trim() || '');
+  document.querySelectorAll('[data-copy-target]').forEach((btn) => {
+    const target = document.getElementById(btn.dataset.copyTarget);
+    wireCopy(btn, target?.textContent.trim() || '');
+  });
+
   // Screenshot tab switcher
   const img = document.getElementById('preview-img');
   document.querySelectorAll('.seg button').forEach((btn) => {
